@@ -173,6 +173,7 @@ type Msg =
   | { type: "stop" }
   | { type: "restore"; config: JobConfig }
   | { type: "dismiss" }
+  | { type: "clearLog" }
   | { type: "hotkey"; error: string | null };
 
 let logId = 0;
@@ -209,6 +210,8 @@ function reducer(s: JobState, m: Msg): JobState {
       return { ...s, status: "stopping" };
     case "dismiss":
       return { ...s, error: null };
+    case "clearLog":
+      return { ...s, log: [] };
     case "hotkey":
       return { ...s, hotkey: m.error === null ? { active: true } : { active: false, error: m.error } };
     case "restore":
@@ -709,9 +712,16 @@ export default function App() {
       <section className="log">
         <h2>Activity</h2>
         <div className="terminal">
-          <p className="prompt" aria-hidden="true">
-            &gt; <span className="cursor" />
-          </p>
+          <div className="prompt">
+            <span aria-hidden="true">
+              &gt; <span className="cursor" />
+            </span>
+            {job.log.length > 0 && (
+              <button className="clear" onClick={() => dispatch({ type: "clearLog" })} aria-label="Clear activity">
+                clear
+              </button>
+            )}
+          </div>
           {job.log.length === 0 ? (
             <p className="empty">
               {keepAwake

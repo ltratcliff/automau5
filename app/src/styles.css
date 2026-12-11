@@ -448,7 +448,31 @@ header h1 .pro-badge {
 }
 
 .terminal .prompt {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   margin: 0 0 6px;
+}
+
+/* A terminal command, not a button: dim until hovered. */
+.terminal .clear {
+  border: none;
+  background: transparent;
+  padding: 0 2px;
+  font: inherit;
+  color: var(--phosphor-dim);
+  text-shadow: inherit;
+  cursor: pointer;
+}
+
+.terminal .clear:hover,
+.terminal .clear:focus-visible {
+  color: var(--phosphor);
+}
+
+.terminal .clear:focus-visible {
+  outline: 1px solid var(--phosphor);
+  outline-offset: 1px;
 }
 
 .terminal .cursor {
