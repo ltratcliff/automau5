@@ -214,14 +214,14 @@ mod imp {
         let mut discharging = false;
         for entry in fs::read_dir("/sys/class/power_supply").ok()?.flatten() {
             let path = entry.path();
-            let read = |name: &str| fs::read_to_string(path.join(name)).map(|s| s.trim().to_string());
+            let read = |name: &str| fs::read_to_string(path.join(name)).ok().map(|s| s.trim().to_string());
             // Skip peripherals (mice, headsets) that also report batteries.
-            if read("type").as_deref() != Ok("Battery") || read("scope").as_deref() == Ok("Device") {
+            if read("type").as_deref() != Some("Battery") || read("scope").as_deref() == Some("Device") {
                 continue;
             }
-            if let Some(pct) = read("capacity").ok().and_then(|s| s.parse::<u8>().ok()) {
+            if let Some(pct) = read("capacity").and_then(|s| s.parse::<u8>().ok()) {
                 percents.push(pct.min(100));
-                discharging |= read("status").as_deref() == Ok("Discharging");
+                discharging |= read("status").as_deref() == Some("Discharging");
             }
         }
         if percents.is_empty() {
