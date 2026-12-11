@@ -1,4 +1,6 @@
-# Dev shell for NixOS: `nix-shell`, then `cargo build` / `cd app && npm run tauri dev`.
+# Dev shell: `nix-shell`, then `cargo build` / `cd app && npm run tauri dev`.
+# On macOS, Tauri uses the system WebKit and enigo uses the system frameworks,
+# so only the Linux build needs the native libraries below.
 { pkgs ? import <nixpkgs> { } }:
 
 pkgs.mkShell {
@@ -7,7 +9,7 @@ pkgs.mkShell {
     nodejs
   ];
 
-  buildInputs = with pkgs; [
+  buildInputs = pkgs.lib.optionals pkgs.stdenv.isLinux (with pkgs; [
     # enigo's Wayland backend (CLI and app)
     libxkbcommon
     # Tauri / WebKitGTK (app only)
@@ -16,5 +18,5 @@ pkgs.mkShell {
     gtk3
     openssl
     librsvg
-  ];
+  ]);
 }
