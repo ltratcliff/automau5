@@ -15,6 +15,10 @@ export interface JobConfig {
   jitterPct?: number;
   /** move only: largest nudge in pixels per axis */
   moveRange?: number;
+  /** safeguard: do nothing while the screen is locked */
+  pauseWhenLocked?: boolean;
+  /** safeguard: stop on battery below this percentage (1-99) */
+  minBatteryPct?: number | null;
 }
 
 export type JobEvent =
@@ -22,8 +26,11 @@ export type JobEvent =
   | { kind: "started"; action: Action; intervalMs: number; count: number | null; nextMs: number | null }
   | { kind: "performed"; iteration: number; count: number | null; detail: string; nextMs: number | null }
   | { kind: "failed"; iteration: number; count: number | null; error: string; nextMs: number | null }
+  | { kind: "paused"; reason: string }
+  | { kind: "resumed"; nextMs: number | null }
   | { kind: "finished"; completed: number }
-  | { kind: "stopped"; completed: number };
+  | { kind: "stopped"; completed: number }
+  | { kind: "lowBattery"; completed: number; percent: number };
 
 export interface ProStatus {
   unlocked: boolean;

@@ -126,7 +126,7 @@ Test the TestFlight build on a Mac. This is the first build that runs inside the
 
 ## Pro in-app purchase
 
-The store builds sell **Automau5 Pro** as a one-time in-app purchase. Pro unlocks specific keys for Type, intervals under 1 second, and running Move/Click/Type until stopped. Keep awake and the stop hotkey are always free.
+The store builds sell **Automau5 Pro** as a one-time in-app purchase. Pro unlocks specific keys for Type, intervals under 1 second, and the safeguards (pause while the screen is locked, stop on low battery). Everything else is free, including running until stopped, keep awake and the stop hotkey.
 
 - The purchase code is behind the `store` cargo feature (`app/store`, used from `src-tauri/src/pro.rs`). Only the Microsoft Store and Mac App Store workflows build with `--features store`. **Every other build, including `npm run tauri dev`, has Pro unlocked.**
 - `start_job` enforces the same rules as the UI, so the gates can't be skipped from the webview.

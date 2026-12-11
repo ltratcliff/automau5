@@ -332,7 +332,10 @@ pub fn job_event(app: &AppHandle, config: &JobConfig, event: &Event) {
             };
             (text, true, false)
         }
+        Event::Paused { .. } => (format!("{label} · paused, screen locked"), true, true),
+        Event::Resumed { .. } => (format!("{label} · running"), true, true),
         Event::Finished { .. } | Event::Stopped { .. } => ("Not running".to_string(), false, true),
+        Event::LowBattery { percent, .. } => (format!("Stopped: battery at {percent}%"), false, true),
     };
     {
         let mut last = tray.last_status.lock().unwrap();

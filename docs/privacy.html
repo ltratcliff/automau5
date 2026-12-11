@@ -68,7 +68,7 @@
   <main>
     <header>
       <h1>Automau5 Privacy Policy</h1>
-      <p class="meta">Effective November 14, 2026</p>
+      <p class="meta">Effective December 11, 2026</p>
     </header>
 
     <div class="summary">
@@ -81,7 +81,7 @@
     <p>Automau5 runs entirely on your device. Depending on the mode you choose, it moves the mouse pointer, clicks, presses keys you've chosen, or asks the operating system not to go to sleep, at an interval you set.</p>
 
     <h2>Information stored on your device</h2>
-    <p>The desktop app saves your settings locally so they're remembered next time: the selected mode, interval, repeat count, keep-awake options, and any key combinations you've recorded. This data stays on your device and is never sent anywhere. Uninstalling a Store version removes it; with other installers it may remain in your user profile's app data folder until you delete it.</p>
+    <p>The desktop app saves your settings locally so they're remembered next time: the selected mode, interval, repeat count, timing and safeguard options, keep-awake options, any key combinations you've recorded, and whether to keep running in the menu bar or tray when the window is closed. This data stays on your device and is never sent anywhere. Uninstalling a Store version removes it; with other installers it may remain in your user profile's app data folder until you delete it.</p>
     <p>The activity list shown in the app is kept in memory only and is cleared when the app closes.</p>
 
     <h2>Keyboard and input</h2>
@@ -93,7 +93,11 @@
     <ul>
       <li><strong>macOS Accessibility:</strong> required for the Move, Click, and Type modes, because macOS only lets approved apps generate mouse and keyboard input. Automau5 uses this permission solely to generate the input you configure, never to read the contents of other apps.</li>
       <li><strong>Keep awake:</strong> uses the operating system's standard power-management features and needs no special permission.</li>
+      <li><strong>Launch at login:</strong> if you turn it on, Automau5 registers itself with the operating system's standard login items (on Windows, the per-user startup list) so it starts when you log in. Turning it off removes it.</li>
     </ul>
+
+    <h2>Safeguards</h2>
+    <p>If you turn on a safeguard, Automau5 checks, while a job runs, whether your screen is locked and what your battery level is and whether it's charging. It asks the operating system for these at most about once a second, uses them only to pause or stop the job, and doesn't store or send them anywhere.</p>
 
     <h2>Network access</h2>
     <p>Automau5 does not connect to the internet. It contains no code that sends data off your device, and the desktop app's security policy blocks network requests.</p>

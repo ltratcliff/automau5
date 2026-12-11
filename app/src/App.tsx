@@ -73,6 +73,10 @@ interface Settings {
   count: number;
   forever: boolean;
   vary: boolean;
+  // Safeguards (every action)
+  pauseWhenLocked: boolean;
+  batteryStop: boolean;
+  batteryPct: number;
   // Move
   distance: Distance;
   // Type
@@ -93,6 +97,9 @@ const DEFAULT_SETTINGS: Settings = {
   count: 60,
   forever: false,
   vary: false,
+  pauseWhenLocked: false,
+  batteryStop: false,
+  batteryPct: 20,
   distance: "large",
   typeMode: "random",
   keys: [],
@@ -116,17 +123,23 @@ function loadSettings(): Settings {
   return DEFAULT_SETTINGS;
 }
 
-function toConfig(s: Settings): JobConfig {
+function toConfig(s: Settings, hasBattery: boolean): JobConfig {
+  const safeguards = {
+    ...(s.pauseWhenLocked && { pauseWhenLocked: true }),
+    ...(s.batteryStop && hasBattery && { minBatteryPct: s.batteryPct }),
+  };
   if (s.action === "keepAwake") {
     return {
       action: s.action,
       intervalMs: AWAKE_TICK_MS,
       count: s.awakeForever ? null : Math.round(s.awakeFor * (s.awakeUnit === "hour" ? 60 : 1)),
       keepDisplayOn: s.keepDisplayOn,
+      ...safeguards,
     };
   }
   const useKeys = s.action === "type" && s.typeMode === "keys";
   return {
+    ...safeguards,
     action: s.action,
     intervalMs: Math.round(s.interval * UNIT_MS[s.unit]),
     count: s.forever ? null : s.count,
@@ -147,15 +160,18 @@ function validationError(s: Settings, c: JobConfig): string | null {
     if (s.keys.length === 0) return "Record at least one key.";
     if (!isHoldValid(s.holdMs)) return "Hold must be 0–600000 ms.";
   }
+  const pct = c.minBatteryPct;
+  if (pct != null && !(Number.isInteger(pct) && pct >= 1 && pct <= 99)) {
+    return "Battery level must be 1–99%.";
+  }
   return null;
 }
 
 /** Why a job needs Pro, or null. Mirrors required_for in src-tauri/src/pro.rs. */
 function proRequirement(c: JobConfig): string | null {
-  if (c.action === "keepAwake") return null;
   if (c.keys?.length) return "Specific keys need Automau5 Pro.";
-  if (c.intervalMs < 1000) return "Intervals under 1 second need Automau5 Pro.";
-  if (c.count === null) return "Running until stopped needs Automau5 Pro.";
+  if (c.action !== "keepAwake" && c.intervalMs < 1000) return "Intervals under 1 second need Automau5 Pro.";
+  if (c.pauseWhenLocked || c.minBatteryPct != null) return "Safeguards need Automau5 Pro.";
   return null;
 }
 
@@ -173,6 +189,8 @@ interface JobState {
   startedAt: number | null;
   nextAt: number | null;
   log: LogEntry[];
+  /** A safeguard paused the job (screen locked). */
+  paused: boolean;
   error: string | null;
   /** Stop hotkey: unknown until reported, then active or why it isn't. */
   hotkey: { active: true } | { active: false; error: string } | null;
@@ -216,7 +234,7 @@ function reducer(s: JobState, m: Msg): JobState {
   switch (m.type) {
     case "start":
       // Remember the full config: events don't carry keepDisplayOn.
-      return { ...s, status: "starting", config: m.config, error: null, hotkey: null };
+      return { ...s, status: "starting", config: m.config, error: null, hotkey: null, paused: false };
     case "startFailed":
       return { ...s, status: "idle", error: m.error };
     case "stop":
@@ -270,11 +288,29 @@ function reducer(s: JobState, m: Msg): JobState {
             nextAt: null,
             log: addLog(s.log, s.config?.action === "keepAwake" ? "Keep awake finished" : `Finished all ${e.completed}`),
           };
+        case "paused":
+          return { ...s, paused: true, nextAt: null, log: addLog(s.log, `Paused: ${e.reason.toLowerCase()}`) };
+        case "resumed":
+          return {
+            ...s,
+            paused: false,
+            nextAt: e.nextMs === null ? s.nextAt : now + e.nextMs,
+            log: addLog(s.log, "Resumed"),
+          };
+        case "lowBattery":
+          return {
+            ...s,
+            status: "idle",
+            nextAt: null,
+            paused: false,
+            log: addLog(s.log, `Stopped: battery at ${e.percent}%`, true),
+          };
         case "stopped":
           return {
             ...s,
             status: "idle",
             nextAt: null,
+            paused: false,
             log: addLog(
               s.log,
               s.config?.action === "keepAwake" || s.config?.count === null
@@ -327,9 +363,11 @@ export default function App() {
     startedAt: null,
     nextAt: null,
     log: [],
+    paused: false,
     error: null,
     hotkey: null,
   });
+  const [hasBattery, setHasBattery] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [pro, setPro] = useState<ProStatus | null>(null);
   const [proBusy, setProBusy] = useState<"buy" | "restore" | null>(null);
@@ -337,7 +375,7 @@ export default function App() {
 
   const busy = job.status !== "idle";
   const keepAwake = settings.action === "keepAwake";
-  const draft = toConfig(settings);
+  const draft = toConfig(settings, hasBattery);
   const invalid = validationError(settings, draft);
   const valid = invalid === null;
   // Until the first answer, assume unlocked; start_job still enforces it.
@@ -366,6 +404,7 @@ export default function App() {
       .then((status) => !cancelled && setPro(status))
       // The store couldn't be reached: stay on the free tier, still sellable.
       .catch(() => !cancelled && setPro({ unlocked: false, store: true, price: null }));
+    invoke<boolean>("has_battery").then((has) => !cancelled && setHasBattery(has));
     invoke<JobConfig | null>("job_status").then((config) => {
       if (!cancelled && config) {
         dispatch({ type: "restore", config });
@@ -503,6 +542,7 @@ export default function App() {
             ? `Next ${VERB[running.action]} in ${formatClock(job.nextAt - now)}`
             : "";
     }
+    if (job.paused) statusRight = "Paused · screen locked";
     if (job.status === "starting") statusRight = "Starting…";
     if (job.status === "stopping") statusRight = "Stopping…";
   }
@@ -672,7 +712,6 @@ export default function App() {
                   onChange={(e) => update("forever", e.target.checked)}
                 />
                 Until I stop it
-                {locked && <ProBadge />}
               </label>
               <label className="check" title={`Each wait is up to ${JITTER_PCT}% shorter or longer`}>
                 <input
@@ -686,6 +725,44 @@ export default function App() {
             </div>
           </>
         )}
+
+        <fieldset className="safeguards" disabled={busy}>
+          <legend>
+            Safeguards
+            {locked && <ProBadge />}
+          </legend>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={settings.pauseWhenLocked}
+              onChange={(e) => update("pauseWhenLocked", e.target.checked)}
+            />
+            {keepAwake ? "Let it sleep while the screen is locked" : "Pause while the screen is locked"}
+          </label>
+          {hasBattery && (
+            <div className="battery-row">
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={settings.batteryStop}
+                  onChange={(e) => update("batteryStop", e.target.checked)}
+                />
+                Stop on battery below
+              </label>
+              <input
+                type="number"
+                className="pct"
+                min={1}
+                max={99}
+                aria-label="Battery percentage"
+                value={settings.batteryPct}
+                disabled={!settings.batteryStop}
+                onChange={(e) => update("batteryPct", e.target.valueAsNumber || 0)}
+              />
+              <span>%</span>
+            </div>
+          )}
+        </fieldset>
 
         <p className="summary">{summary}</p>
 
@@ -744,7 +821,7 @@ export default function App() {
             <p>{proMessage.text}</p>
           ) : (
             <p>
-              <strong>Automau5 Pro</strong> adds specific keys, sub-second intervals and endless runs. One-time
+              <strong>Automau5 Pro</strong> adds specific keys, sub-second intervals and safeguards. One-time
               purchase.
             </p>
           )}

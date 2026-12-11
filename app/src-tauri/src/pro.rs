@@ -1,8 +1,9 @@
 //! The Pro unlock. Store builds (the `store` feature) sell it as an in-app
 //! purchase; every other build has it unlocked.
 //!
-//! Pro covers: specific keys for Type, intervals under a second, and running
-//! Move/Click/Type until stopped. Keep awake and the stop hotkey stay free.
+//! Pro covers: specific keys for Type, intervals under a second, and the
+//! safeguards (pause while locked, stop on low battery). Everything else is
+//! free, including running until stopped, keep awake and the stop hotkey.
 
 use automau5::{Action, JobConfig};
 use serde::Serialize;
@@ -40,15 +41,12 @@ pub struct PurchaseResult {
 
 /// Why `config` needs Pro, or `None` if the free tier covers it.
 pub fn required_for(config: &JobConfig) -> Option<&'static str> {
-    if config.action == Action::KeepAwake {
-        return None;
-    }
     if !config.keys.is_empty() {
         Some("Specific keys need Automau5 Pro")
-    } else if config.interval_ms < 1000 {
+    } else if config.action != Action::KeepAwake && config.interval_ms < 1000 {
         Some("Intervals under 1 second need Automau5 Pro")
-    } else if config.count.is_none() {
-        Some("Running until stopped needs Automau5 Pro")
+    } else if config.has_safeguards() {
+        Some("Safeguards need Automau5 Pro")
     } else {
         None
     }
@@ -241,6 +239,8 @@ mod tests {
             hold_ms: 100,
             jitter_pct: 0,
             move_range: automau5::MOVE_RANGE,
+            pause_when_locked: false,
+            min_battery_pct: None,
         }
     }
 
@@ -248,14 +248,18 @@ mod tests {
     fn free_tier() {
         assert_eq!(required_for(&config(Action::Move, 1000, Some(10))), None);
         assert_eq!(required_for(&config(Action::Type, 60_000, Some(1))), None);
-        // Keep awake is free however it runs.
+        // Running until stopped is free, for every action.
+        assert_eq!(required_for(&config(Action::Move, 1000, None)), None);
         assert_eq!(required_for(&config(Action::KeepAwake, 60_000, None)), None);
     }
 
     #[test]
     fn pro_features() {
         assert!(required_for(&config(Action::Click, 999, Some(10))).is_some());
-        assert!(required_for(&config(Action::Move, 1000, None)).is_some());
+        let locked = JobConfig { pause_when_locked: true, ..config(Action::KeepAwake, 60_000, None) };
+        assert!(required_for(&locked).is_some());
+        let battery = JobConfig { min_battery_pct: Some(20), ..config(Action::Move, 1000, Some(5)) };
+        assert!(required_for(&battery).is_some());
         let keys = JobConfig {
             keys: vec!["space".parse::<KeyCombo>().unwrap()],
             ..config(Action::Type, 1000, Some(1))

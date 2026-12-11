@@ -56,6 +56,15 @@ struct Args {
     /// move only: the largest nudge, in pixels per axis
     #[arg(short, long, value_name = "PX", default_value_t = MOVE_RANGE)]
     range: u32,
+
+    /// Do nothing while the screen is locked (keep-awake lets the computer
+    /// sleep while locked)
+    #[arg(short = 'l', long)]
+    pause_when_locked: bool,
+
+    /// Stop once running on battery below this percentage (1-99)
+    #[arg(short = 'b', long, value_name = "PCT")]
+    min_battery: Option<u8>,
 }
 
 /// "250 ms", "1.5s", "60s"
@@ -94,6 +103,8 @@ fn main() -> ExitCode {
         hold_ms: args.hold,
         jitter_pct: args.jitter,
         move_range: args.range,
+        pause_when_locked: args.pause_when_locked,
+        min_battery_pct: args.min_battery,
     };
     if let Err(e) = config.validate() {
         eprintln!("error: {e}");
@@ -147,6 +158,11 @@ fn main() -> ExitCode {
             let (iteration, count, msg) = match &event {
                 Event::Performed { iteration, count, detail, .. } => (iteration, count, detail),
                 Event::Failed { iteration, count, error, .. } => (iteration, count, error),
+                Event::Paused { reason } => return log(start, format_args!("Paused: {reason}")),
+                Event::Resumed { .. } => return log(start, "Resumed"),
+                Event::LowBattery { percent, .. } => {
+                    return log(start, format_args!("Stopped: battery at {percent}%"));
+                }
                 _ => return,
             };
             let progress = match count {

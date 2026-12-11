@@ -8,7 +8,7 @@ use automau5::{run_job, Actor, Error, Event, Input, JobConfig};
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Mutex};
-use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 /// Name of the event the frontend listens to for job progress.
@@ -181,6 +181,12 @@ fn show_window(app: AppHandle) {
     tray::show_window(&app);
 }
 
+/// Whether this computer has a battery, so the battery safeguard applies.
+#[tauri::command]
+fn has_battery() -> bool {
+    automau5::safeguards::battery().is_some()
+}
+
 pub(crate) fn job_running(app: &AppHandle) -> bool {
     app.state::<JobState>().current.lock().unwrap().is_some()
 }
@@ -244,6 +250,7 @@ fn main() {
             stop_job,
             job_status,
             show_window,
+            has_battery,
             pro::pro_status,
             pro::buy_pro,
             pro::restore_pro
@@ -253,7 +260,7 @@ fn main() {
         .run(|app, event| {
             // Clicking the Dock icon while the window is hidden.
             #[cfg(target_os = "macos")]
-            if let RunEvent::Reopen { .. } = event {
+            if let tauri::RunEvent::Reopen { .. } = event {
                 tray::show_window(app);
             }
             let _ = (app, event);

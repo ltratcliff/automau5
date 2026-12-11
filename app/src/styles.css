@@ -562,6 +562,39 @@ header h1 .pro-badge {
   border: 1px solid var(--border);
 }
 
+.safeguards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.safeguards legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.battery-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.battery-row input.pct {
+  width: 64px;
+  height: 30px;
+}
+
+.battery-row input.pct:disabled,
+.battery-row input.pct:disabled + span {
+  opacity: 0.6;
+}
+
 .segmented.three {
   grid-template-columns: repeat(3, 1fr);
 }

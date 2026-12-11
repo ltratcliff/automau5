@@ -11,13 +11,15 @@
 
 mod awake;
 mod keys;
+pub mod safeguards;
 
 pub use awake::AwakeGuard;
 pub use keys::KeyCombo;
+pub use safeguards::Battery;
 use enigo::{Button, Coordinate, Direction, Enigo, Key, Keyboard, Mouse, Settings};
 use std::fmt;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Default for [`JobConfig::move_range`]: the largest nudge, in pixels per axis.
 pub const MOVE_RANGE: u32 = 250;
@@ -25,6 +27,10 @@ pub const MOVE_RANGE: u32 = 250;
 pub const MAX_MOVE_RANGE: u32 = 2000;
 /// Largest allowed [`JobConfig::jitter_pct`].
 pub const MAX_JITTER_PCT: u8 = 90;
+/// Safeguards read the system state at most this often.
+const PROBE_EVERY: Duration = Duration::from_secs(1);
+/// While paused, how often an input job checks whether the screen unlocked.
+const PAUSED_POLL: Duration = Duration::from_secs(2);
 
 /// Default for [`JobConfig::hold_ms`]: long enough for games that poll input
 /// once per frame to notice the press.
@@ -98,6 +104,13 @@ pub struct JobConfig {
     /// `Move` only: the largest nudge, in pixels per axis.
     #[cfg_attr(feature = "serde", serde(default = "default_move_range"))]
     pub move_range: u32,
+    /// Safeguard: do nothing while the screen is locked. `KeepAwake` lets the
+    /// computer sleep while locked.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub pause_when_locked: bool,
+    /// Safeguard: stop once running on battery below this percentage (1-99).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub min_battery_pct: Option<u8>,
 }
 
 #[cfg(feature = "serde")]
@@ -130,7 +143,15 @@ impl JobConfig {
         if !(1..=MAX_MOVE_RANGE).contains(&self.move_range) {
             return Err(Error::new(format!("move distance must be 1 to {MAX_MOVE_RANGE} pixels")));
         }
+        if self.min_battery_pct.is_some_and(|pct| !(1..=99).contains(&pct)) {
+            return Err(Error::new("battery level must be 1 to 99%"));
+        }
         Ok(())
+    }
+
+    /// Whether any safeguard is on.
+    pub fn has_safeguards(&self) -> bool {
+        self.pause_when_locked || self.min_battery_pct.is_some()
     }
 
     /// The wait before the next action: the interval, varied by up to
@@ -183,16 +204,40 @@ pub enum Event {
         error: String,
         next_ms: Option<u64>,
     },
+    /// A safeguard paused the job (see [`JobConfig::pause_when_locked`]).
+    Paused { reason: String },
+    /// The job carries on. `next_ms` is the wait before the next action, if
+    /// a fresh interval starts now.
+    Resumed { next_ms: Option<u64> },
     /// All iterations ran.
     Finished { completed: u32 },
     /// The job was cancelled before all iterations ran.
     Stopped { completed: u32 },
+    /// The battery fell below [`JobConfig::min_battery_pct`].
+    LowBattery { completed: u32, percent: u8 },
 }
 
 impl Event {
     /// Whether this is the last event a job will emit.
     pub fn is_terminal(&self) -> bool {
-        matches!(self, Event::Finished { .. } | Event::Stopped { .. })
+        matches!(self, Event::Finished { .. } | Event::Stopped { .. } | Event::LowBattery { .. })
+    }
+}
+
+/// The system state the safeguards act on, read once per check.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Probe {
+    pub locked: bool,
+    pub battery: Option<Battery>,
+}
+
+impl Probe {
+    /// Reads the real system state: only what `config`'s safeguards need.
+    pub fn read(config: &JobConfig) -> Self {
+        Self {
+            locked: config.pause_when_locked && safeguards::screen_locked().unwrap_or(false),
+            battery: config.min_battery_pct.and_then(|_| safeguards::battery()),
+        }
     }
 }
 
@@ -331,13 +376,34 @@ pub const AWAKE_DETAIL: &str = "Keeping awake";
 pub fn run_job(
     config: &JobConfig,
     stop: &Receiver<()>,
+    perform: impl FnMut(Input) -> Result<String, Error>,
+    on_event: impl FnMut(Event),
+) -> Result<Event, Error> {
+    let mut cache: Option<(Instant, Probe)> = None;
+    let probe = move |config: &JobConfig| match cache {
+        Some((at, probe)) if at.elapsed() < PROBE_EVERY => probe,
+        _ => {
+            let probe = Probe::read(config);
+            cache = Some((Instant::now(), probe));
+            probe
+        }
+    };
+    run_job_with(config, stop, perform, on_event, probe)
+}
+
+/// [`run_job`] with the safeguards' view of the system passed in.
+fn run_job_with(
+    config: &JobConfig,
+    stop: &Receiver<()>,
     mut perform: impl FnMut(Input) -> Result<String, Error>,
     mut on_event: impl FnMut(Event),
+    mut probe: impl FnMut(&JobConfig) -> Probe,
 ) -> Result<Event, Error> {
     config.validate()?;
-    let _awake = match config.action {
-        Action::KeepAwake => Some(AwakeGuard::new(config.keep_display_on)?),
-        _ => None,
+    let keep_awake = config.action == Action::KeepAwake;
+    let mut awake = match keep_awake {
+        true => Some(AwakeGuard::new(config.keep_display_on)?),
+        false => None,
     };
 
     let hold = Duration::from_millis(config.hold_ms);
@@ -353,6 +419,7 @@ pub fn run_job(
     });
 
     let mut completed: u32 = 0;
+    let mut paused = false;
     while config.count.is_none_or(|count| completed < count) {
         match stop.recv_timeout(wait) {
             Err(RecvTimeoutError::Timeout) => {}
@@ -363,10 +430,58 @@ pub fn run_job(
             }
         }
 
+        if config.has_safeguards() {
+            let state = probe(config);
+            if let (Some(min), Some(battery)) = (config.min_battery_pct, state.battery) {
+                if battery.discharging && battery.percent < min {
+                    let event = Event::LowBattery {
+                        completed,
+                        percent: battery.percent,
+                    };
+                    on_event(event.clone());
+                    return Ok(event);
+                }
+            }
+            if state.locked {
+                if !paused {
+                    paused = true;
+                    // Let the computer sleep while nobody is at it.
+                    awake = None;
+                    on_event(Event::Paused {
+                        reason: "Screen locked".into(),
+                    });
+                }
+                if !keep_awake {
+                    // Actions wait for the unlock and aren't counted.
+                    wait = config.next_wait(&mut rng).min(PAUSED_POLL);
+                    continue;
+                }
+                // Keep awake's duration is wall-clock time, so it counts on.
+            } else if paused {
+                paused = false;
+                if !keep_awake {
+                    // Start a fresh interval: nothing fires the moment the
+                    // screen unlocks.
+                    wait = config.next_wait(&mut rng);
+                    on_event(Event::Resumed { next_ms: Some(ms(wait)) });
+                    continue;
+                }
+                on_event(Event::Resumed { next_ms: None });
+            }
+        }
+
         completed = completed.saturating_add(1);
         let mut stopped = false;
         let result = match config.action {
-            Action::KeepAwake => Ok(AWAKE_DETAIL.to_string()),
+            Action::KeepAwake if paused => Ok("Paused while the screen is locked".to_string()),
+            Action::KeepAwake => match awake {
+                Some(_) => Ok(AWAKE_DETAIL.to_string()),
+                // Released while locked: take it again.
+                None => AwakeGuard::new(config.keep_display_on).map(|guard| {
+                    awake = Some(guard);
+                    AWAKE_DETAIL.to_string()
+                }),
+            },
             Action::Type if !config.keys.is_empty() => {
                 let combo = &config.keys[rng.usize(..config.keys.len())];
                 let pressed = perform(Input::Press(combo.clone()));
@@ -427,6 +542,8 @@ mod tests {
             hold_ms: DEFAULT_HOLD_MS,
             jitter_pct: 0,
             move_range: MOVE_RANGE,
+            pause_when_locked: false,
+            min_battery_pct: None,
         }
     }
 
@@ -587,6 +704,90 @@ mod tests {
         assert!(JobConfig { jitter_pct: MAX_JITTER_PCT + 1, ..config(1) }.validate().is_err());
         assert!(JobConfig { move_range: 0, ..config(1) }.validate().is_err());
         assert!(JobConfig { move_range: MAX_MOVE_RANGE + 1, ..config(1) }.validate().is_err());
+        assert!(JobConfig { min_battery_pct: Some(0), ..config(1) }.validate().is_err());
+        assert!(JobConfig { min_battery_pct: Some(100), ..config(1) }.validate().is_err());
+        assert!(JobConfig { min_battery_pct: Some(20), ..config(1) }.validate().is_ok());
+    }
+
+    /// A probe that plays back `states` (locked?, battery%) and then repeats
+    /// the last one.
+    fn scripted(states: &[(bool, Option<(u8, bool)>)]) -> impl FnMut(&JobConfig) -> Probe + '_ {
+        let mut i = 0;
+        move |_| {
+            let (locked, battery) = states[i.min(states.len() - 1)];
+            i += 1;
+            Probe {
+                locked,
+                battery: battery.map(|(percent, discharging)| Battery { percent, discharging }),
+            }
+        }
+    }
+
+    fn kinds(events: &[Event]) -> Vec<&'static str> {
+        events
+            .iter()
+            .map(|e| match e {
+                Event::Started { .. } => "started",
+                Event::Performed { .. } => "performed",
+                Event::Failed { .. } => "failed",
+                Event::Paused { .. } => "paused",
+                Event::Resumed { .. } => "resumed",
+                Event::Finished { .. } => "finished",
+                Event::Stopped { .. } => "stopped",
+                Event::LowBattery { .. } => "low battery",
+            })
+            .collect()
+    }
+
+    #[test]
+    fn low_battery_stops_the_job() {
+        let (_tx, rx) = mpsc::channel();
+        let mut log = Vec::new();
+        let cfg = JobConfig { interval_ms: MIN_INTERVAL_MS, min_battery_pct: Some(20), ..config(5) };
+        let probe = scripted(&[(false, Some((50, true))), (false, Some((19, true)))]);
+        let end = run_job_with(&cfg, &rx, recorder(&mut log), |_| {}, probe).unwrap();
+        assert!(matches!(end, Event::LowBattery { completed: 1, percent: 19 }), "{end:?}");
+        assert_eq!(log.len(), 1);
+    }
+
+    #[test]
+    fn low_battery_while_charging_carries_on() {
+        let (_tx, rx) = mpsc::channel();
+        let mut log = Vec::new();
+        let cfg = JobConfig { interval_ms: MIN_INTERVAL_MS, min_battery_pct: Some(20), ..config(2) };
+        let end = run_job_with(&cfg, &rx, recorder(&mut log), |_| {}, scripted(&[(false, Some((5, false)))])).unwrap();
+        assert!(matches!(end, Event::Finished { completed: 2 }));
+    }
+
+    #[test]
+    fn no_battery_never_stops() {
+        let (_tx, rx) = mpsc::channel();
+        let mut log = Vec::new();
+        let cfg = JobConfig { interval_ms: MIN_INTERVAL_MS, min_battery_pct: Some(99), ..config(2) };
+        let end = run_job_with(&cfg, &rx, recorder(&mut log), |_| {}, scripted(&[(false, None)])).unwrap();
+        assert!(matches!(end, Event::Finished { completed: 2 }));
+    }
+
+    #[test]
+    fn locked_screen_pauses_without_counting() {
+        let (_tx, rx) = mpsc::channel();
+        let mut log = Vec::new();
+        let mut events = Vec::new();
+        let cfg = JobConfig { interval_ms: MIN_INTERVAL_MS, pause_when_locked: true, ..config(2) };
+        let probe = scripted(&[(false, None), (true, None), (true, None), (false, None)]);
+        let end = run_job_with(&cfg, &rx, recorder(&mut log), |e| events.push(e), probe).unwrap();
+        assert!(matches!(end, Event::Finished { completed: 2 }));
+        assert_eq!(log.len(), 2);
+        assert_eq!(kinds(&events), ["started", "performed", "paused", "resumed", "performed", "finished"]);
+    }
+
+    #[test]
+    fn safeguards_are_ignored_when_off() {
+        let (_tx, rx) = mpsc::channel();
+        let mut log = Vec::new();
+        let cfg = JobConfig { interval_ms: MIN_INTERVAL_MS, ..config(2) };
+        let end = run_job_with(&cfg, &rx, recorder(&mut log), |_| {}, |_| panic!("probed")).unwrap();
+        assert!(matches!(end, Event::Finished { completed: 2 }));
     }
 
     #[test]
