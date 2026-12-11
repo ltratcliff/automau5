@@ -337,14 +337,68 @@ select:disabled {
   flex-direction: column;
 }
 
+/* Activity: an old green-phosphor terminal, same in light and dark mode. */
+.terminal {
+  --phosphor: #33ff66;
+  --phosphor-dim: #1f9e44;
+  --phosphor-error: #ffb000;
+  position: relative;
+  overflow: hidden;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #0d2a14;
+  background: radial-gradient(ellipse at center, #06140a 0%, #000 85%);
+  box-shadow: inset 0 0 24px rgb(0 0 0 / 0.9);
+  color: var(--phosphor);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  text-shadow: 0 0 2px rgb(51 255 102 / 0.3);
+  -webkit-font-smoothing: auto;
+}
+
+/* Faint scanlines over the text. */
+.terminal::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.1) 0 1px, transparent 1px 4px);
+}
+
+.terminal .prompt {
+  margin: 0 0 6px;
+}
+
+.terminal .cursor {
+  display: inline-block;
+  width: 0.6em;
+  height: 1.1em;
+  vertical-align: text-bottom;
+  background: var(--phosphor);
+  box-shadow: 0 0 4px rgb(51 255 102 / 0.5);
+  animation: cursor-blink 1.06s steps(1) infinite;
+}
+
+@keyframes cursor-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .terminal .cursor {
+    animation: none;
+  }
+}
+
 .log ol {
   list-style: none;
   margin: 0;
   padding: 0;
   overflow-y: auto;
   max-height: 220px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
+  scrollbar-color: var(--phosphor-dim) transparent;
   user-select: text;
   -webkit-user-select: text;
 }
@@ -352,22 +406,28 @@ select:disabled {
 .log li {
   display: flex;
   gap: 10px;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--border);
+  padding: 1px 0;
 }
 
 .log li time {
-  color: var(--muted);
+  color: var(--phosphor-dim);
   flex-shrink: 0;
 }
 
 .log li.error {
-  color: var(--danger);
+  color: var(--phosphor-error);
+  text-shadow: 0 0 2px rgb(255 176 0 / 0.3);
 }
 
-.empty {
+.log li ::selection {
+  background: var(--phosphor);
+  color: #000;
+  text-shadow: none;
+}
+
+.terminal .empty {
   margin: 0;
-  color: var(--muted);
+  color: var(--phosphor-dim);
 }
 
 .keypicker {

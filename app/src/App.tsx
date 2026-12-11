@@ -605,22 +605,27 @@ export default function App() {
 
       <section className="log">
         <h2>Activity</h2>
-        {job.log.length === 0 ? (
-          <p className="empty">
-            {keepAwake
-              ? "Keeps your computer from going to sleep using the system's power settings. It generates no input and needs no special permissions."
-              : "Nothing yet. Press Start and the first action happens after one interval."}
+        <div className="terminal">
+          <p className="prompt" aria-hidden="true">
+            &gt; <span className="cursor" />
           </p>
-        ) : (
-          <ol>
-            {job.log.map((l) => (
-              <li key={l.id} className={l.error ? "error" : undefined}>
-                <time>{l.time.toLocaleTimeString()}</time>
-                <span>{l.text}</span>
-              </li>
-            ))}
-          </ol>
-        )}
+          {job.log.length === 0 ? (
+            <p className="empty">
+              {keepAwake
+                ? "Keeps your computer from going to sleep using the system's power settings. It generates no input and needs no special permissions."
+                : "Nothing yet. Press Start and the first action happens after one interval."}
+            </p>
+          ) : (
+            <ol>
+              {job.log.map((l) => (
+                <li key={l.id} className={l.error ? "error" : undefined}>
+                  <time>{l.time.toLocaleTimeString()}</time>
+                  <span>{l.text}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       </section>
     </main>
   );
