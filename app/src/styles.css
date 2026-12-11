@@ -435,6 +435,7 @@ header h1 .pro-badge {
   line-height: 1.55;
   text-shadow: 0 0 2px rgb(51 255 102 / 0.3);
   -webkit-font-smoothing: auto;
+  container-type: inline-size;
 }
 
 /* Faint scanlines over the text. */
@@ -479,13 +480,18 @@ header h1 .pro-badge {
   overflow-y: auto;
   max-height: 220px;
   scrollbar-color: var(--phosphor-dim) transparent;
+  /* Shrink the text so ~53 characters fit on one line: the time plus an
+     entry like "118/600 · Moved cursor by (-214, -221)". Monospace glyphs are
+     0.6em wide, so 53ch = 32em. 12px is the fallback for old WebKit. */
+  font-size: 12px;
+  font-size: min(13px, 100cqi / 32);
   user-select: text;
   -webkit-user-select: text;
 }
 
 .log li {
   display: flex;
-  gap: 10px;
+  gap: 1ch;
   padding: 1px 0;
 }
 
