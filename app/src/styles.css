@@ -209,6 +209,13 @@ select {
   background: var(--bg);
 }
 
+/* Draw the focus ring over the field's own border, not outside it: in a
+   .combo the neighbouring control would paint over an outside ring. */
+input:focus-visible,
+select:focus-visible {
+  outline-offset: -1px;
+}
+
 input:disabled,
 select:disabled {
   opacity: 0.6;
