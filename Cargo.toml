@@ -1,5 +1,5 @@
 [workspace]
-members = ["app/src-tauri"]
+members = ["app/src-tauri", "app/store"]
 
 [package]
 name = "automau5"

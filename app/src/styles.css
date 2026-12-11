@@ -268,6 +268,86 @@ select:disabled {
   color: inherit;
 }
 
+/* Pro: badge, the note that replaces the summary, and the unlock bar. */
+.pro-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+header h1 .pro-badge {
+  font-size: 11px;
+  vertical-align: 3px;
+}
+
+.pro-note {
+  color: var(--accent);
+}
+
+.pro-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  font-size: 13px;
+}
+
+.pro-bar p {
+  margin: 0;
+}
+
+.pro-bar.error {
+  background: var(--danger-soft);
+}
+
+.pro-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.secondary {
+  height: 30px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.link {
+  border: none;
+  background: transparent;
+  padding: 4px 6px;
+  color: var(--accent);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.secondary:disabled,
+.link:disabled {
+  opacity: 0.6;
+}
+
 .banner {
   display: flex;
   justify-content: space-between;

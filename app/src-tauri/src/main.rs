@@ -1,6 +1,8 @@
 // Prevents an extra console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod pro;
+
 use automau5::{run_job, Actor, Error, Event, Input, JobConfig};
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -91,6 +93,11 @@ impl JobState {
 #[tauri::command]
 fn start_job(app: AppHandle, state: State<'_, JobState>, config: JobConfig) -> Result<(), String> {
     config.validate().map_err(|e| e.to_string())?;
+    if let Some(reason) = pro::required_for(&config) {
+        if !pro::is_unlocked(&app) {
+            return Err(reason.into());
+        }
+    }
     if config.keys.iter().any(|combo| combo.to_string() == STOP_HOTKEY_COMBO) {
         return Err("Shift+Esc is the stop hotkey, so it can't be one of the keys to press".into());
     }
@@ -203,7 +210,18 @@ fn main() {
                 .build(),
         )
         .manage(JobState::default())
-        .invoke_handler(tauri::generate_handler![start_job, stop_job, job_status])
+        .setup(|app| {
+            pro::setup(app);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            start_job,
+            stop_job,
+            job_status,
+            pro::pro_status,
+            pro::buy_pro,
+            pro::restore_pro
+        ])
         .run(tauri::generate_context!())
         .expect("error while running automau5");
 }

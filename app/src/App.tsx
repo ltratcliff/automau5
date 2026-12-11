@@ -1,8 +1,8 @@
 import { type ReactNode, useCallback, useEffect, useReducer, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { Action, JobConfig, JobEvent } from "./types";
-import KeyPicker, { STOP_HOTKEY, formatCombo, isHoldValid, type TypeMode } from "./KeyPicker";
+import type { Action, JobConfig, JobEvent, ProStatus, PurchaseResult } from "./types";
+import KeyPicker, { ProBadge, STOP_HOTKEY, formatCombo, isHoldValid, type TypeMode } from "./KeyPicker";
 
 const ACTIONS: { id: Action; label: string; hint: string; icon: ReactNode }[] = [
   {
@@ -135,6 +135,15 @@ function validationError(s: Settings, c: JobConfig): string | null {
     if (s.keys.length === 0) return "Record at least one key.";
     if (!isHoldValid(s.holdMs)) return "Hold must be 0–600000 ms.";
   }
+  return null;
+}
+
+/** Why a job needs Pro, or null. Mirrors required_for in src-tauri/src/pro.rs. */
+function proRequirement(c: JobConfig): string | null {
+  if (c.action === "keepAwake") return null;
+  if (c.keys?.length) return "Specific keys need Automau5 Pro.";
+  if (c.intervalMs < 1000) return "Intervals under 1 second need Automau5 Pro.";
+  if (c.count === null) return "Running until stopped needs Automau5 Pro.";
   return null;
 }
 
@@ -307,12 +316,18 @@ export default function App() {
     hotkey: null,
   });
   const [now, setNow] = useState(Date.now());
+  const [pro, setPro] = useState<ProStatus | null>(null);
+  const [proBusy, setProBusy] = useState<"buy" | "restore" | null>(null);
+  const [proMessage, setProMessage] = useState<{ text: string; error: boolean } | null>(null);
 
   const busy = job.status !== "idle";
   const keepAwake = settings.action === "keepAwake";
   const draft = toConfig(settings);
   const invalid = validationError(settings, draft);
   const valid = invalid === null;
+  // Until the first answer, assume unlocked; start_job still enforces it.
+  const locked = pro !== null && pro.store && !pro.unlocked;
+  const needsPro = locked && valid ? proRequirement(draft) : null;
 
   useEffect(() => {
     try {
@@ -328,6 +343,14 @@ export default function App() {
     const keep = (fn: () => void) => (cancelled ? fn() : unlisteners.push(fn));
     listen<JobEvent>("job-event", (e) => dispatch({ type: "event", event: e.payload })).then(keep);
     listen<string | null>("stop-hotkey", (e) => dispatch({ type: "hotkey", error: e.payload })).then(keep);
+    listen<ProStatus>("pro-changed", (e) => {
+      setPro((p) => ({ ...e.payload, price: e.payload.price ?? p?.price ?? null }));
+      if (e.payload.unlocked) setProMessage({ text: "Automau5 Pro is unlocked. Thanks!", error: false });
+    }).then(keep);
+    invoke<ProStatus>("pro_status")
+      .then((status) => !cancelled && setPro(status))
+      // The store couldn't be reached: stay on the free tier, still sellable.
+      .catch(() => !cancelled && setPro({ unlocked: false, store: true, price: null }));
     invoke<JobConfig | null>("job_status").then((config) => {
       if (!cancelled && config) {
         dispatch({ type: "restore", config });
@@ -360,6 +383,43 @@ export default function App() {
     await invoke("stop_job");
   }
 
+  async function buyPro() {
+    setProBusy("buy");
+    setProMessage(null);
+    try {
+      const result = await invoke<PurchaseResult>("buy_pro");
+      setPro((p) => ({ ...result.status, price: result.status.price ?? p?.price ?? null }));
+      if (result.outcome === "unlocked") setProMessage({ text: "Automau5 Pro is unlocked. Thanks!", error: false });
+      if (result.outcome === "pending")
+        setProMessage({ text: "Purchase pending approval. Pro unlocks as soon as it's approved.", error: false });
+    } catch (err) {
+      setProMessage({ text: String(err), error: true });
+    } finally {
+      setProBusy(null);
+    }
+  }
+
+  async function restorePro() {
+    setProBusy("restore");
+    setProMessage(null);
+    try {
+      const status = await invoke<ProStatus>("restore_pro");
+      setPro((p) => ({ ...status, price: status.price ?? p?.price ?? null }));
+      setProMessage(
+        status.unlocked
+          ? { text: "Automau5 Pro is unlocked.", error: false }
+          : { text: "No previous Pro purchase found for this account.", error: false },
+      );
+    } catch (err) {
+      setProMessage({ text: String(err), error: true });
+    } finally {
+      setProBusy(null);
+    }
+  }
+
+  const unlockLabel =
+    proBusy === "buy" ? "Opening the store…" : `Unlock Pro${pro?.price ? ` · ${pro.price}` : ""}`;
+
   const update = <K extends keyof Settings>(key: K, value: Settings[K]) =>
     setSettings((s) => ({ ...s, [key]: value }));
   const patchSettings = useCallback((patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch })), []);
@@ -377,6 +437,8 @@ export default function App() {
   let summary: ReactNode;
   if (!valid) {
     summary = <span className="invalid">{invalid}</span>;
+  } else if (needsPro && !running) {
+    summary = <span className="pro-note">{needsPro}</span>;
   } else if (running) {
     summary = remainingSecs !== null ? `About ${formatDuration(remainingSecs)} left` : "Runs until you press Stop";
   } else if (draftTotal === null) {
@@ -413,7 +475,10 @@ export default function App() {
   return (
     <main>
       <header>
-        <h1>Automau5</h1>
+        <h1>
+          Automau5
+          {pro?.store && pro.unlocked && <span className="pro-badge">Pro</span>}
+        </h1>
         <p>Move, click, type, or just stay awake.</p>
       </header>
 
@@ -505,6 +570,7 @@ export default function App() {
                 keys={settings.keys}
                 holdMs={settings.holdMs}
                 disabled={busy}
+                proBadge={locked}
                 onChange={patchSettings}
               />
             )}
@@ -524,7 +590,7 @@ export default function App() {
                     disabled={busy}
                     onChange={(e) => update("unit", e.target.value as Settings["unit"])}
                   >
-                    <option value="ms">milliseconds</option>
+                    <option value="ms">milliseconds{locked ? " (Pro)" : ""}</option>
                     <option value="sec">seconds</option>
                     <option value="min">minutes</option>
                   </select>
@@ -551,6 +617,7 @@ export default function App() {
                   onChange={(e) => update("forever", e.target.checked)}
                 />
                 Until I stop it
+                {locked && <ProBadge />}
               </label>
             </div>
           </>
@@ -561,6 +628,10 @@ export default function App() {
         {busy ? (
           <button className="primary stop" onClick={stop} disabled={job.status === "stopping"}>
             {job.status === "stopping" ? "Stopping…" : "Stop"}
+          </button>
+        ) : needsPro ? (
+          <button className="primary" onClick={buyPro} disabled={proBusy !== null}>
+            {unlockLabel}
           </button>
         ) : (
           <button className="primary" onClick={start} disabled={!valid}>
@@ -600,6 +671,38 @@ export default function App() {
                 Stop hotkey unavailable. Use the Stop button.
               </p>
             ))}
+        </section>
+      )}
+
+      {(locked || proMessage) && (
+        <section className={proMessage?.error ? "pro-bar error" : "pro-bar"} aria-live="polite">
+          {proMessage ? (
+            <p>{proMessage.text}</p>
+          ) : (
+            <p>
+              <strong>Automau5 Pro</strong> adds specific keys, sub-second intervals and endless runs. One-time
+              purchase.
+            </p>
+          )}
+          <div className="pro-actions">
+            {locked && (
+              <>
+                <button className="link" onClick={restorePro} disabled={proBusy !== null}>
+                  {proBusy === "restore" ? "Restoring…" : "Restore purchase"}
+                </button>
+                {!needsPro && (
+                  <button className="secondary" onClick={buyPro} disabled={proBusy !== null}>
+                    {unlockLabel}
+                  </button>
+                )}
+              </>
+            )}
+            {proMessage && (
+              <button className="ghost" onClick={() => setProMessage(null)} aria-label="Dismiss">
+                ×
+              </button>
+            )}
+          </div>
         </section>
       )}
 

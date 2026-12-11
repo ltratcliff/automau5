@@ -19,3 +19,16 @@ export type JobEvent =
   | { kind: "failed"; iteration: number; count: number | null; error: string }
   | { kind: "finished"; completed: number }
   | { kind: "stopped"; completed: number };
+
+export interface ProStatus {
+  unlocked: boolean;
+  /** This build sells Pro (Microsoft Store / Mac App Store). */
+  store: boolean;
+  /** Localized price, e.g. "$4.99", if the store reported one. */
+  price: string | null;
+}
+
+export interface PurchaseResult {
+  outcome: "unlocked" | "cancelled" | "pending";
+  status: ProStatus;
+}

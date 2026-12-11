@@ -107,9 +107,24 @@ name = "automau5-app"
 version = "0.1.0"
 dependencies = [
  "automau5",
+ "automau5-store",
+ "serde",
  "tauri",
  "tauri-build",
  "tauri-plugin-global-shortcut",
+]
+
+[[package]]
+name = "automau5-store"
+version = "0.1.0"
+dependencies = [
+ "block2",
+ "objc2",
+ "objc2-foundation",
+ "objc2-store-kit",
+ "windows 0.62.2",
+ "windows-collections 0.3.2",
+ "windows-future 0.3.2",
 ]
 
 [[package]]
@@ -2213,6 +2228,7 @@ checksum = "e3e0adef53c21f888deb4fa59fc59f7eb17404926ee8a6f59f5df0fd7f9f3272"
 dependencies = [
  "bitflags 2.13.2",
  "block2",
+ "libc",
  "objc2",
  "objc2-core-foundation",
 ]
@@ -2246,6 +2262,20 @@ checksum = "96c1358452b371bf9f104e21ec536d37a650eb10f7ee379fff67d2e08d537f1f"
 dependencies = [
  "bitflags 2.13.2",
  "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+]
+
+[[package]]
+name = "objc2-store-kit"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "29a1cef520f802b637e2cca72d7dfd2f17cfff947fb5f802dd2d8c68e6c63072"
+dependencies = [
+ "bitflags 2.13.2",
+ "block2",
+ "objc2",
+ "objc2-app-kit",
  "objc2-core-foundation",
  "objc2-foundation",
 ]

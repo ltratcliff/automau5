@@ -99,10 +99,12 @@ interface Props {
   keys: string[];
   holdMs: number;
   disabled: boolean;
+  /** Mark "Specific keys" as a Pro feature. */
+  proBadge?: boolean;
   onChange: (patch: { typeMode?: TypeMode; keys?: string[]; holdMs?: number }) => void;
 }
 
-export default function KeyPicker({ mode, keys, holdMs, disabled, onChange }: Props) {
+export default function KeyPicker({ mode, keys, holdMs, disabled, proBadge, onChange }: Props) {
   const [recording, setRecording] = useState(false);
   /** Why the last recorded key was rejected, if it was. */
   const [problem, setProblem] = useState<string | null>(null);
@@ -172,6 +174,7 @@ export default function KeyPicker({ mode, keys, holdMs, disabled, onChange }: Pr
             onClick={() => onChange({ typeMode: m })}
           >
             {m === "random" ? "Random letter" : "Specific keys"}
+            {m === "keys" && proBadge && <ProBadge />}
           </button>
         ))}
       </div>
@@ -235,4 +238,12 @@ export default function KeyPicker({ mode, keys, holdMs, disabled, onChange }: Pr
 
 export function isHoldValid(ms: number): boolean {
   return Number.isInteger(ms) && ms >= 0 && ms <= MAX_HOLD_MS;
+}
+
+export function ProBadge() {
+  return (
+    <span className="pro-badge" title="Part of Automau5 Pro">
+      Pro
+    </span>
+  );
 }

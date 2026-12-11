@@ -53,9 +53,10 @@ jobs:
         working-directory: app
         run: npm ci
 
+      # --features store: sell Pro as a Microsoft Store add-on (see docs/STORE_LAUNCH.md).
       - name: Build app (exe only, no installers)
         working-directory: app
-        run: npm run tauri build -- --no-bundle --target ${{ matrix.target }}
+        run: npm run tauri build -- --no-bundle --target ${{ matrix.target }} --features store
 
       - uses: microsoft/setup-WinAppCli@v0.3
 

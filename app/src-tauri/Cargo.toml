@@ -9,7 +9,14 @@ publish = false
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[features]
+# Sell Pro as an in-app purchase. Only the Microsoft Store and Mac App Store
+# workflows enable it; every other build has Pro unlocked.
+store = ["dep:automau5-store"]
+
 [dependencies]
 automau5 = { path = "../..", default-features = false, features = ["serde"] }
+automau5-store = { path = "../store", optional = true }
+serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-global-shortcut = "2"

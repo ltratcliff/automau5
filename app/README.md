@@ -116,6 +116,17 @@ Test the TestFlight build on a Mac. This is the first build that runs inside the
 - **Keep awake** uses IOKit power assertions, which are allowed in the sandbox and need no permission.
 - **Move/Click/Type** need **Accessibility** permission (System Settings → Privacy & Security → Accessibility). The app shows the system prompt the first time Start is pressed. Sandboxed apps can post input once allowed, but check it really works in the TestFlight build. If it doesn't, or App Review objects, you can ship with keep awake only.
 
+## Pro in-app purchase
+
+The store builds sell **Automau5 Pro** as a one-time in-app purchase. Pro unlocks specific keys for Type, intervals under 1 second, and running Move/Click/Type until stopped. Keep awake and the stop hotkey are always free.
+
+- The purchase code is behind the `store` cargo feature (`app/store`, used from `src-tauri/src/pro.rs`). Only the Microsoft Store and Mac App Store workflows build with `--features store`. **Every other build, including `npm run tauri dev`, has Pro unlocked.**
+- `start_job` enforces the same rules as the UI, so the gates can't be skipped from the webview.
+- **Microsoft Store:** a durable add-on with Product ID `pro`, checked through `Windows.Services.Store`. It works only in the Store-installed package; a sideloaded MSIX has no Store license.
+- **Mac App Store:** a non-consumable in-app purchase with Product ID `<identifier>.pro` (e.g. `com.automau5.app.pro`), through StoreKit 1. A purchase or restore is remembered in `pro-unlocked` in the app's data folder. The UI has a **Restore purchase** button, which App Review requires.
+
+To test a locked store build's UI without a store, temporarily make `pro_status` return `store: true, unlocked: false` in `src-tauri/src/pro.rs`.
+
 ## Microsoft Store
 
 Shipped as an unsigned **MSIX** that the Store signs, so you don't need a code-signing certificate or an updater. The [`MSIX` workflow](../.github/workflows/msix.yml) builds x64 and arm64 packages.

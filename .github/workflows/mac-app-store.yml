@@ -168,9 +168,10 @@ jobs:
 
       # Sign only. The App Store Connect API secrets are deliberately not
       # exposed here, or tauri build would try to notarize.
+      # --features store: sell Pro as an in-app purchase (see docs/STORE_LAUNCH.md).
       - name: Build and sign app
         working-directory: app
-        run: npm run tauri build -- --target universal-apple-darwin --bundles app --config "$RUNNER_TEMP/tauri.mas.conf.json"
+        run: npm run tauri build -- --target universal-apple-darwin --bundles app --config "$RUNNER_TEMP/tauri.mas.conf.json" --features store
 
       - name: Build signed installer package
         run: |
