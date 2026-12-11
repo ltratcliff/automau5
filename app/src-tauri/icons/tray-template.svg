@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="160 150 704 704" width="44" height="44">
+  <!-- Menu bar icon: the app icon's ears and A as a black silhouette. macOS
+       tints it to match the menu bar (template image). The A is cut out of
+       the ears by a wider stroke in the mask.
+       Render: rsvg-convert -w 44 -h 44 tray-template.svg -o tray-template.png -->
+  <defs>
+    <mask id="cut">
+      <rect x="0" y="0" width="1024" height="1024" fill="#fff"/>
+      <path d="M352 775 L512 428 L672 775" fill="none" stroke="#000" stroke-width="160"
+            stroke-linecap="round" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <g mask="url(#cut)">
+    <circle cx="335" cy="330" r="150"/>
+    <circle cx="689" cy="330" r="150"/>
+  </g>
+  <g fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M352 775 L512 428 L672 775" stroke-width="104"/>
+    <path d="M428 660 L596 660" stroke-width="84"/>
+  </g>
+</svg>

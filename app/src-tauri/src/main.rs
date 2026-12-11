@@ -2,12 +2,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod pro;
+mod tray;
 
 use automau5::{run_job, Actor, Error, Event, Input, JobConfig};
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{mpsc, Mutex};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 /// Name of the event the frontend listens to for job progress.
@@ -145,7 +146,8 @@ fn start_job(app: AppHandle, state: State<'_, JobState>, config: JobConfig) -> R
                     // start a new job as soon as it hears about it.
                     app.state::<JobState>().clear_if(id);
                 }
-                let _ = app.emit(JOB_EVENT, event);
+                let _ = app.emit(JOB_EVENT, &event);
+                tray::job_event(&app, &config, &event);
                 if started {
                     // register() blocks until the main thread handles it, which
                     // is only safe now that start_job has returned.
@@ -170,6 +172,21 @@ fn start_job(app: AppHandle, state: State<'_, JobState>, config: JobConfig) -> R
 #[tauri::command]
 fn stop_job(state: State<'_, JobState>) {
     state.request_stop();
+}
+
+/// Brings the window back, e.g. when a start from the tray menu needs the
+/// window to explain why it couldn't start.
+#[tauri::command]
+fn show_window(app: AppHandle) {
+    tray::show_window(&app);
+}
+
+pub(crate) fn job_running(app: &AppHandle) -> bool {
+    app.state::<JobState>().current.lock().unwrap().is_some()
+}
+
+pub(crate) fn stop_running_job(app: &AppHandle) {
+    app.state::<JobState>().request_stop();
 }
 
 /// The running job's config, if any. Lets the UI recover after a reload.
@@ -212,16 +229,33 @@ fn main() {
         .manage(JobState::default())
         .setup(|app| {
             pro::setup(app);
+            tray::setup(app)?;
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if tray::close_to_tray(window.app_handle()) {
+                    api.prevent_close();
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             start_job,
             stop_job,
             job_status,
+            show_window,
             pro::pro_status,
             pro::buy_pro,
             pro::restore_pro
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running automau5");
+        .build(tauri::generate_context!())
+        .expect("error while building automau5")
+        .run(|app, event| {
+            // Clicking the Dock icon while the window is hidden.
+            #[cfg(target_os = "macos")]
+            if let RunEvent::Reopen { .. } = event {
+                tray::show_window(app);
+            }
+            let _ = (app, event);
+        });
 }

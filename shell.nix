@@ -18,5 +18,10 @@ pkgs.mkShell {
     gtk3
     openssl
     librsvg
+    # Tray icon (loaded at runtime, so it must be on the library path)
+    libayatana-appindicator
   ]);
+
+  LD_LIBRARY_PATH = pkgs.lib.optionalString pkgs.stdenv.isLinux
+    (pkgs.lib.makeLibraryPath [ pkgs.libayatana-appindicator ]);
 }

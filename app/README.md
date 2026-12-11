@@ -26,6 +26,14 @@ npm run tauri dev
 
 On NixOS, run `nix-shell` in the repo root first; [`shell.nix`](../shell.nix) provides all the system libraries.
 
+## Menu bar / tray
+
+The app lives in the macOS menu bar (system tray on Windows and Linux): see `src-tauri/src/tray.rs`. The menu shows what's running, starts or stops it, and has **Launch at Login** and **Keep in Menu Bar When Closed** (on by default; saved in `prefs.json` in the app's config folder). With it on, closing the window hides it, and on macOS the Dock icon too. Starting at login opens straight into the menu bar.
+
+- **macOS:** launch at login uses SMAppService on macOS 13+ (works in the App Store sandbox), or a LaunchAgent on older versions. It needs a bundled app: it fails under `npm run tauri dev`.
+- **Linux:** the tray needs `libayatana-appindicator3` at runtime. Without it the app runs without a tray and closing the window quits. GNOME also needs the AppIndicator extension to show tray icons.
+- **Microsoft Store (MSIX):** launch at login writes the registry Run key, which a packaged app can't use. It needs a `StartupTask` in the package manifest instead (not done yet).
+
 ## Release builds
 
 ```sh

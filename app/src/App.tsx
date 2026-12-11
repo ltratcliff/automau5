@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useReducer, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Action, JobConfig, JobEvent, ProStatus, PurchaseResult } from "./types";
@@ -384,14 +384,33 @@ export default function App() {
     return () => clearInterval(t);
   }, [busy]);
 
-  async function start() {
+  async function start(fromTray = false) {
+    if (fromTray && (!valid || needsPro)) {
+      // The summary under the settings says why; show it.
+      invoke("show_window");
+      return;
+    }
     dispatch({ type: "start", config: draft });
     try {
       await invoke("start_job", { config: draft });
     } catch (err) {
       dispatch({ type: "startFailed", error: String(err) });
+      if (fromTray) invoke("show_window");
     }
   }
+
+  // "Start" in the tray menu: start with whatever the window shows now.
+  const startRef = useRef(start);
+  startRef.current = start;
+  useEffect(() => {
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+    listen("tray-start", () => startRef.current(true)).then((fn) => (cancelled ? fn() : (unlisten = fn)));
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
 
   async function stop() {
     dispatch({ type: "stop" });
@@ -679,7 +698,7 @@ export default function App() {
             {unlockLabel}
           </button>
         ) : (
-          <button className="primary" onClick={start} disabled={!valid}>
+          <button className="primary" onClick={() => start()} disabled={!valid}>
             Start
           </button>
         )}
