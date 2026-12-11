@@ -19,8 +19,12 @@ use std::fmt;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
 
-/// Maximum distance (in pixels, per axis) the cursor is nudged by a `Move`.
-const MOVE_RANGE: i32 = 250;
+/// Default for [`JobConfig::move_range`]: the largest nudge, in pixels per axis.
+pub const MOVE_RANGE: u32 = 250;
+/// Largest allowed [`JobConfig::move_range`].
+pub const MAX_MOVE_RANGE: u32 = 2000;
+/// Largest allowed [`JobConfig::jitter_pct`].
+pub const MAX_JITTER_PCT: u8 = 90;
 
 /// Default for [`JobConfig::hold_ms`]: long enough for games that poll input
 /// once per frame to notice the press.
@@ -87,11 +91,23 @@ pub struct JobConfig {
     /// `Type` with `keys` only: how long to hold the combo down.
     #[cfg_attr(feature = "serde", serde(default = "default_hold_ms"))]
     pub hold_ms: u64,
+    /// Vary each wait by up to this many percent either way, so actions don't
+    /// land on an exact beat. 0 keeps the interval exact. Ignored by `KeepAwake`.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub jitter_pct: u8,
+    /// `Move` only: the largest nudge, in pixels per axis.
+    #[cfg_attr(feature = "serde", serde(default = "default_move_range"))]
+    pub move_range: u32,
 }
 
 #[cfg(feature = "serde")]
 fn default_hold_ms() -> u64 {
     DEFAULT_HOLD_MS
+}
+
+#[cfg(feature = "serde")]
+fn default_move_range() -> u32 {
+    MOVE_RANGE
 }
 
 impl JobConfig {
@@ -108,10 +124,30 @@ impl JobConfig {
         if self.hold_ms > MAX_HOLD_MS {
             return Err(Error::new("hold must be at most 10 minutes"));
         }
+        if self.jitter_pct > MAX_JITTER_PCT {
+            return Err(Error::new(format!("timing variation must be at most {MAX_JITTER_PCT}%")));
+        }
+        if !(1..=MAX_MOVE_RANGE).contains(&self.move_range) {
+            return Err(Error::new(format!("move distance must be 1 to {MAX_MOVE_RANGE} pixels")));
+        }
         Ok(())
     }
 
-    /// How long the job runs, or `None` if it runs until stopped.
+    /// The wait before the next action: the interval, varied by up to
+    /// `jitter_pct` either way, but never below [`MIN_INTERVAL_MS`] (unless the
+    /// interval itself is lower, which validation rejects).
+    fn next_wait(&self, rng: &mut fastrand::Rng) -> Duration {
+        let pct = if self.action == Action::KeepAwake { 0 } else { self.jitter_pct };
+        if pct == 0 {
+            return Duration::from_millis(self.interval_ms);
+        }
+        let spread = self.interval_ms as f64 * f64::from(pct) / 100.0;
+        let ms = self.interval_ms as f64 + spread * (rng.f64() * 2.0 - 1.0);
+        Duration::from_millis((ms.round() as u64).max(MIN_INTERVAL_MS.min(self.interval_ms)))
+    }
+
+    /// How long the job runs, or `None` if it runs until stopped. With
+    /// [`JobConfig::jitter_pct`] this is the average.
     pub fn total_duration(&self) -> Option<Duration> {
         self.count
             .map(|count| Duration::from_millis(self.interval_ms.saturating_mul(u64::from(count))))
@@ -126,20 +162,26 @@ impl JobConfig {
     serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")
 )]
 pub enum Event {
+    /// `next_ms` is the wait before the first action. It differs from
+    /// `interval_ms` when [`JobConfig::jitter_pct`] varies the timing.
     Started {
         action: Action,
         interval_ms: u64,
         count: Option<u32>,
+        next_ms: Option<u64>,
     },
+    /// `next_ms` is the wait before the next action, or `None` after the last.
     Performed {
         iteration: u32,
         count: Option<u32>,
         detail: String,
+        next_ms: Option<u64>,
     },
     Failed {
         iteration: u32,
         count: Option<u32>,
         error: String,
+        next_ms: Option<u64>,
     },
     /// All iterations ran.
     Finished { completed: u32 },
@@ -190,6 +232,8 @@ impl From<enigo::InputError> for Error {
 #[derive(Debug, Clone)]
 pub enum Input {
     Action(Action),
+    /// Nudge the cursor by a random offset of up to this many pixels per axis.
+    Move(u32),
     Press(KeyCombo),
     Release(KeyCombo),
 }
@@ -217,6 +261,7 @@ impl Actor {
     pub fn apply(&mut self, input: &Input) -> Result<String, Error> {
         match input {
             Input::Action(action) => self.perform(*action),
+            Input::Move(range) => self.nudge(*range),
             Input::Press(combo) => {
                 for &key in combo.keys() {
                     self.enigo.key(key, Direction::Press)?;
@@ -240,12 +285,7 @@ impl Actor {
     /// Performs one action and returns a short human-readable description.
     pub fn perform(&mut self, action: Action) -> Result<String, Error> {
         match action {
-            Action::Move => {
-                let x = self.rng.i32(-MOVE_RANGE..=MOVE_RANGE);
-                let y = self.rng.i32(-MOVE_RANGE..=MOVE_RANGE);
-                self.enigo.move_mouse(x, y, Coordinate::Rel)?;
-                Ok(format!("Moved cursor by ({x}, {y})"))
-            }
+            Action::Move => self.nudge(MOVE_RANGE),
             Action::Click => {
                 self.enigo.button(Button::Left, Direction::Click)?;
                 Ok("Clicked left button".to_string())
@@ -257,6 +297,17 @@ impl Actor {
             }
             Action::KeepAwake => Ok(AWAKE_DETAIL.to_string()),
         }
+    }
+}
+
+impl Actor {
+    /// Moves the cursor by a random offset of up to `range` pixels per axis.
+    fn nudge(&mut self, range: u32) -> Result<String, Error> {
+        let range = i32::try_from(range).unwrap_or(i32::MAX);
+        let x = self.rng.i32(-range..=range);
+        let y = self.rng.i32(-range..=range);
+        self.enigo.move_mouse(x, y, Coordinate::Rel)?;
+        Ok(format!("Moved cursor by ({x}, {y})"))
     }
 }
 
@@ -289,18 +340,21 @@ pub fn run_job(
         _ => None,
     };
 
+    let hold = Duration::from_millis(config.hold_ms);
+    let mut rng = fastrand::Rng::new();
+    let mut wait = config.next_wait(&mut rng);
+    let ms = |d: Duration| u64::try_from(d.as_millis()).unwrap_or(u64::MAX);
+
     on_event(Event::Started {
         action: config.action,
         interval_ms: config.interval_ms,
         count: config.count,
+        next_ms: Some(ms(wait)),
     });
 
-    let interval = Duration::from_millis(config.interval_ms);
-    let hold = Duration::from_millis(config.hold_ms);
-    let mut rng = fastrand::Rng::new();
     let mut completed: u32 = 0;
     while config.count.is_none_or(|count| completed < count) {
-        match stop.recv_timeout(interval) {
+        match stop.recv_timeout(wait) {
             Err(RecvTimeoutError::Timeout) => {}
             Ok(()) | Err(RecvTimeoutError::Disconnected) => {
                 let event = Event::Stopped { completed };
@@ -326,18 +380,24 @@ pub fn run_job(
                     ms => format!("Pressed {combo} for {ms} ms"),
                 })
             }
+            Action::Move => perform(Input::Move(config.move_range)),
             action => perform(Input::Action(action)),
         };
+        let more = !stopped && config.count.is_none_or(|count| completed < count);
+        wait = config.next_wait(&mut rng);
+        let next_ms = more.then(|| ms(wait));
         on_event(match result {
             Ok(detail) => Event::Performed {
                 iteration: completed,
                 count: config.count,
                 detail,
+                next_ms,
             },
             Err(e) => Event::Failed {
                 iteration: completed,
                 count: config.count,
                 error: e.to_string(),
+                next_ms,
             },
         });
         if stopped {
@@ -365,6 +425,8 @@ mod tests {
             keep_display_on: false,
             keys: Vec::new(),
             hold_ms: DEFAULT_HOLD_MS,
+            jitter_pct: 0,
+            move_range: MOVE_RANGE,
         }
     }
 
@@ -382,6 +444,7 @@ mod tests {
         move |input| {
             log.push(match &input {
                 Input::Action(a) => format!("action {a}"),
+                Input::Move(range) => format!("move {range}"),
                 Input::Press(c) => format!("press {c}"),
                 Input::Release(c) => format!("release {c}"),
             });
@@ -520,6 +583,57 @@ mod tests {
         assert!(JobConfig { interval_ms: MIN_INTERVAL_MS - 1, ..config(1) }.validate().is_err());
         assert!(JobConfig { interval_ms: MIN_INTERVAL_MS, ..config(1) }.validate().is_ok());
         assert!(config(1).validate().is_ok());
+        assert!(JobConfig { jitter_pct: MAX_JITTER_PCT, ..config(1) }.validate().is_ok());
+        assert!(JobConfig { jitter_pct: MAX_JITTER_PCT + 1, ..config(1) }.validate().is_err());
+        assert!(JobConfig { move_range: 0, ..config(1) }.validate().is_err());
+        assert!(JobConfig { move_range: MAX_MOVE_RANGE + 1, ..config(1) }.validate().is_err());
+    }
+
+    #[test]
+    fn jitter_varies_waits_within_bounds() {
+        let cfg = JobConfig { jitter_pct: 30, ..config(1) };
+        let mut rng = fastrand::Rng::with_seed(7);
+        let waits: Vec<u128> = (0..200).map(|_| cfg.next_wait(&mut rng).as_millis()).collect();
+        assert!(waits.iter().all(|&w| (700..=1300).contains(&w)), "{waits:?}");
+        assert!(waits.iter().any(|&w| w != waits[0]), "waits never varied");
+    }
+
+    #[test]
+    fn jitter_never_goes_below_minimum() {
+        let cfg = JobConfig { interval_ms: MIN_INTERVAL_MS, jitter_pct: MAX_JITTER_PCT, ..config(1) };
+        let mut rng = fastrand::Rng::with_seed(1);
+        assert!((0..200).all(|_| cfg.next_wait(&mut rng).as_millis() >= u128::from(MIN_INTERVAL_MS)));
+    }
+
+    #[test]
+    fn no_jitter_keeps_the_exact_interval() {
+        let mut rng = fastrand::Rng::with_seed(3);
+        assert!((0..20).all(|_| config(1).next_wait(&mut rng) == Duration::from_millis(1000)));
+        let awake = JobConfig { action: Action::KeepAwake, jitter_pct: 50, ..config(1) };
+        assert_eq!(awake.next_wait(&mut rng), Duration::from_millis(1000));
+    }
+
+    #[test]
+    fn move_uses_the_configured_range() {
+        let (_tx, rx) = mpsc::channel();
+        let mut log = Vec::new();
+        let cfg = JobConfig { action: Action::Move, interval_ms: MIN_INTERVAL_MS, move_range: 25, ..config(1) };
+        run_job(&cfg, &rx, recorder(&mut log), |_| {}).unwrap();
+        assert_eq!(log, ["move 25"]);
+    }
+
+    #[test]
+    fn next_ms_is_reported_until_the_last_action() {
+        let (_tx, rx) = mpsc::channel();
+        let mut log = Vec::new();
+        let mut next = Vec::new();
+        let cfg = JobConfig { interval_ms: MIN_INTERVAL_MS, ..config(2) };
+        run_job(&cfg, &rx, recorder(&mut log), |e| match e {
+            Event::Started { next_ms, .. } | Event::Performed { next_ms, .. } => next.push(next_ms),
+            _ => {}
+        })
+        .unwrap();
+        assert_eq!(next, [Some(MIN_INTERVAL_MS), Some(MIN_INTERVAL_MS), None]);
     }
 
     #[cfg(feature = "serde")]
@@ -529,9 +643,11 @@ mod tests {
             iteration: 1,
             count: Some(2),
             detail: "x".into(),
+            next_ms: Some(1500),
         })
         .unwrap();
         assert_eq!(json["kind"], "performed");
         assert_eq!(json["iteration"], 1);
+        assert_eq!(json["nextMs"], 1500);
     }
 }

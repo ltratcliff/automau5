@@ -1,4 +1,4 @@
-use automau5::{run_job, Action, Actor, Event, JobConfig, KeyCombo, DEFAULT_HOLD_MS};
+use automau5::{run_job, Action, Actor, Event, JobConfig, KeyCombo, DEFAULT_HOLD_MS, MOVE_RANGE};
 use clap::Parser;
 use std::process::ExitCode;
 use std::sync::mpsc;
@@ -47,6 +47,15 @@ struct Args {
     /// type --key only: milliseconds to hold the combo down
     #[arg(long, value_name = "MS", default_value_t = DEFAULT_HOLD_MS)]
     hold: u64,
+
+    /// Vary each wait by up to this many percent either way (0-90), so
+    /// actions don't land on an exact beat
+    #[arg(short, long, value_name = "PCT", default_value_t = 0)]
+    jitter: u8,
+
+    /// move only: the largest nudge, in pixels per axis
+    #[arg(short, long, value_name = "PX", default_value_t = MOVE_RANGE)]
+    range: u32,
 }
 
 /// "250 ms", "1.5s", "60s"
@@ -55,6 +64,14 @@ fn format_interval(ms: u64) -> String {
         ms if ms < 1000 => format!("{ms} ms"),
         ms if ms % 1000 == 0 => format!("{}s", ms / 1000),
         ms => format!("{:.1}s", ms as f64 / 1000.0),
+    }
+}
+
+/// "60s", or "60s ±30%" when the timing varies.
+fn every(config: &JobConfig) -> String {
+    match config.jitter_pct {
+        0 => format_interval(config.interval_ms),
+        pct => format!("{} ±{pct}%", format_interval(config.interval_ms)),
     }
 }
 
@@ -75,6 +92,8 @@ fn main() -> ExitCode {
         keep_display_on: args.display,
         keys: args.keys,
         hold_ms: args.hold,
+        jitter_pct: args.jitter,
+        move_range: args.range,
     };
     if let Err(e) = config.validate() {
         eprintln!("error: {e}");
@@ -100,7 +119,7 @@ fn main() -> ExitCode {
             format_args!(
                 "Running '{}' every {}, {} times ({:.2} hours)",
                 config.action,
-                format_interval(config.interval_ms),
+                every(&config),
                 config.count.unwrap_or_default(),
                 total.as_secs_f32() / 3600.
             ),
@@ -110,7 +129,7 @@ fn main() -> ExitCode {
             format_args!(
                 "Running '{}' every {} until Ctrl-C",
                 config.action,
-                format_interval(config.interval_ms)
+                every(&config)
             ),
         ),
     }
@@ -126,8 +145,8 @@ fn main() -> ExitCode {
         },
         |event| {
             let (iteration, count, msg) = match &event {
-                Event::Performed { iteration, count, detail } => (iteration, count, detail),
-                Event::Failed { iteration, count, error } => (iteration, count, error),
+                Event::Performed { iteration, count, detail, .. } => (iteration, count, detail),
+                Event::Failed { iteration, count, error, .. } => (iteration, count, error),
                 _ => return,
             };
             let progress = match count {

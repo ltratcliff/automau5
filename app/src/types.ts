@@ -11,12 +11,17 @@ export interface JobConfig {
   /** type only: combos like "ctrl+shift+a"; empty/absent = random letter */
   keys?: string[];
   holdMs?: number;
+  /** vary each wait by up to this many percent either way (0-90) */
+  jitterPct?: number;
+  /** move only: largest nudge in pixels per axis */
+  moveRange?: number;
 }
 
 export type JobEvent =
-  | { kind: "started"; action: Action; intervalMs: number; count: number | null }
-  | { kind: "performed"; iteration: number; count: number | null; detail: string }
-  | { kind: "failed"; iteration: number; count: number | null; error: string }
+  // nextMs: the wait before the next action (null after the last one).
+  | { kind: "started"; action: Action; intervalMs: number; count: number | null; nextMs: number | null }
+  | { kind: "performed"; iteration: number; count: number | null; detail: string; nextMs: number | null }
+  | { kind: "failed"; iteration: number; count: number | null; error: string; nextMs: number | null }
   | { kind: "finished"; completed: number }
   | { kind: "stopped"; completed: number };
 

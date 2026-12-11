@@ -562,6 +562,21 @@ header h1 .pro-badge {
   border: 1px solid var(--border);
 }
 
+.segmented.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.distance {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.distance > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .segmented button {
   height: 30px;
   border: none;

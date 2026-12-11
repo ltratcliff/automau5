@@ -239,6 +239,8 @@ mod tests {
             keep_display_on: false,
             keys: Vec::new(),
             hold_ms: 100,
+            jitter_pct: 0,
+            move_range: automau5::MOVE_RANGE,
         }
     }
 

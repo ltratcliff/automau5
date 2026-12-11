@@ -59,6 +59,11 @@ const AWAKE_TICK_MS = 60_000;
 /** Must match MIN_INTERVAL_MS in src/lib.rs. */
 const MIN_INTERVAL_MS = 50;
 const UNIT_MS = { ms: 1, sec: 1000, min: 60_000 } as const;
+/** "Vary the timing": each wait is up to this much shorter or longer. */
+const JITTER_PCT = 30;
+/** Largest nudge per axis for each move distance, in pixels. */
+const DISTANCE_PX = { small: 25, medium: 100, large: 250 } as const;
+type Distance = keyof typeof DISTANCE_PX;
 
 interface Settings {
   action: Action;
@@ -67,6 +72,9 @@ interface Settings {
   unit: keyof typeof UNIT_MS;
   count: number;
   forever: boolean;
+  vary: boolean;
+  // Move
+  distance: Distance;
   // Type
   typeMode: TypeMode;
   keys: string[];
@@ -84,6 +92,8 @@ const DEFAULT_SETTINGS: Settings = {
   unit: "sec",
   count: 60,
   forever: false,
+  vary: false,
+  distance: "large",
   typeMode: "random",
   keys: [],
   holdMs: 100,
@@ -120,6 +130,8 @@ function toConfig(s: Settings): JobConfig {
     action: s.action,
     intervalMs: Math.round(s.interval * UNIT_MS[s.unit]),
     count: s.forever ? null : s.count,
+    ...(s.vary && { jitterPct: JITTER_PCT }),
+    ...(s.action === "move" && { moveRange: DISTANCE_PX[s.distance] }),
     ...(useKeys && { keys: s.keys, holdMs: s.holdMs }),
   };
 }
@@ -191,7 +203,8 @@ function startedText(c: JobConfig): string {
       ? formatCombo(c.keys[0])
       : `one of ${c.keys.map(formatCombo).join(", ")}`
     : c.action;
-  return `Started: ${c.count ?? "∞"} × ${what} every ${formatInterval(c.intervalMs)}`;
+  const vary = c.jitterPct ? ` ±${c.jitterPct}%` : "";
+  return `Started: ${c.count ?? "∞"} × ${what} every ${formatInterval(c.intervalMs)}${vary}`;
 }
 
 function progressText(iteration: number, count: number | null): string {
@@ -218,7 +231,6 @@ function reducer(s: JobState, m: Msg): JobState {
       return { ...s, status: "running", config: m.config, startedAt: null, nextAt: null, hotkey: null };
     case "event": {
       const e = m.event;
-      const intervalMs = s.config?.intervalMs ?? 0;
       switch (e.kind) {
         case "started": {
           const config: JobConfig = {
@@ -233,7 +245,7 @@ function reducer(s: JobState, m: Msg): JobState {
             config,
             done: 0,
             startedAt: now,
-            nextAt: now + e.intervalMs,
+            nextAt: e.nextMs === null ? null : now + e.nextMs,
             log: addLog(s.log, startedText(config)),
           };
         }
@@ -243,7 +255,7 @@ function reducer(s: JobState, m: Msg): JobState {
           return {
             ...s,
             done: e.iteration,
-            nextAt: e.count === null || e.iteration < e.count ? now + intervalMs : null,
+            nextAt: e.nextMs === null ? null : now + e.nextMs,
             log: quiet
               ? s.log
               : e.kind === "performed"
@@ -447,7 +459,8 @@ export default function App() {
   } else if (draftTotal === null) {
     summary = keepAwake ? "Prevents sleep until you press Stop" : "Runs until you press Stop";
   } else {
-    summary = `${keepAwake ? "Prevents sleep for" : "Runs for"} ${formatDuration(draftTotal)} · until about ${endTime(draftTotal)}`;
+    const about = draft.jitterPct ? "about " : "";
+    summary = `${keepAwake ? "Prevents sleep for" : "Runs for"} ${about}${formatDuration(draftTotal)} · until about ${endTime(draftTotal)}`;
   }
 
   let statusLeft = "";
@@ -567,6 +580,26 @@ export default function App() {
           </>
         ) : (
           <>
+            {settings.action === "move" && (
+              <div className="distance">
+                <span id="distance-label">Distance</span>
+                <div className="segmented three" role="radiogroup" aria-labelledby="distance-label">
+                  {(Object.keys(DISTANCE_PX) as Distance[]).map((d) => (
+                    <button
+                      key={d}
+                      role="radio"
+                      aria-checked={settings.distance === d}
+                      className={settings.distance === d ? "selected" : undefined}
+                      disabled={busy}
+                      title={`Up to ${DISTANCE_PX[d]} pixels each way`}
+                      onClick={() => update("distance", d)}
+                    >
+                      {d[0].toUpperCase() + d.slice(1)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {settings.action === "type" && (
               <KeyPicker
                 mode={settings.typeMode}
@@ -621,6 +654,15 @@ export default function App() {
                 />
                 Until I stop it
                 {locked && <ProBadge />}
+              </label>
+              <label className="check" title={`Each wait is up to ${JITTER_PCT}% shorter or longer`}>
+                <input
+                  type="checkbox"
+                  checked={settings.vary}
+                  disabled={busy}
+                  onChange={(e) => update("vary", e.target.checked)}
+                />
+                Vary the timing
               </label>
             </div>
           </>
