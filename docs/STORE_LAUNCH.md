@@ -44,7 +44,7 @@ The page is [`docs/privacy.html`](privacy.html). Host it with GitHub Pages:
 The Store build sells Automau5 Pro as an add-on (see [`app/README.md`](../app/README.md#pro-in-app-purchase)).
 
 - [ ] Partner Center → your app → **Add-ons** → **Create a new add-on** → product type **Durable**, Product ID **`pro`** (exactly this: the app looks it up by this ID).
-- [ ] Product lifetime: **Forever**. Price: $4.99 (or your choice). Add a short title and description, e.g. "Automau5 Pro: specific keys, sub-second intervals and endless runs".
+- [ ] Product lifetime: **Forever**. Price: $4.99 (or your choice). Add a short title and description, e.g. "Automau5 Pro: specific keys, sub-second intervals and safeguards".
 - [ ] Submit the add-on. It can go through certification together with the app.
 - [ ] After the app is live, install it from the Store and test **Unlock Pro** and the purchase dialog. Microsoft doesn't offer a sandbox; buy it with your own account and refund it afterwards, or use a promo code.
 
@@ -86,4 +86,4 @@ The `Mac App Store` workflow is ready. Setup details are in [`app/README.md`](..
 - [ ] Test every mode in the sandboxed TestFlight build, especially Move/Click/Type with Accessibility allowed.
 - [ ] **Pro in-app purchase:** App Store Connect → your app → **In-App Purchases** → **+** → **Non-Consumable**, Product ID **`<identifier>.pro`** (e.g. `com.automau5.app.pro`; the app builds it from `identifier` in `tauri.conf.json`). Set the price, a display name and description, and a review screenshot of the unlock button. Then select it under **In-App Purchases** on the app version, so it's reviewed with the first submission.
 - [ ] Test **Unlock Pro** and **Restore purchase** in TestFlight with a sandbox Apple Account (Users and Access → Sandbox).
-- [ ] Store listing (screenshots, description, privacy policy URL, age rating) and submit for review. App Review is the uncertain step for the input modes; keep awake should be fine.
+- [ ] Store listing (screenshots, description, privacy policy URL, age rating) and submit for review. Copy and screenshots are ready in [`store/LISTING.md`](store/LISTING.md). App Review is the uncertain step for the input modes; keep awake should be fine.

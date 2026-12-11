@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+    background:
+      radial-gradient(1200px 800px at 85% 20%, rgb(160 60 220 / 0.55), transparent 60%),
+      radial-gradient(900px 700px at 10% 90%, rgb(91 76 240 / 0.6), transparent 60%),
+      #120f24;
+    color: #fff;
+    display: grid;
+    grid-template-columns: 1fr 520px;
+    align-items: center;
+    padding: 0 110px 0 120px;
+    box-sizing: border-box;
+  }
+  body.light {
+    background:
+      radial-gradient(1200px 800px at 85% 20%, rgb(160 60 220 / 0.35), transparent 60%),
+      radial-gradient(900px 700px at 10% 90%, rgb(91 76 240 / 0.35), transparent 60%),
+      #f3f0ff;
+    color: #17132e;
+  }
+  .copy img { width: 96px; height: 96px; margin: 0 0 28px -10px; }
+  h1 { font-size: 62px; line-height: 1.05; letter-spacing: -0.03em; margin: 0 0 22px; font-weight: 750; max-width: 640px; }
+  p { font-size: 26px; line-height: 1.4; margin: 0; max-width: 600px; opacity: 0.82; }
+  .window {
+    justify-self: end;
+    width: 440px; height: 830px;
+    border-radius: 14px; overflow: hidden;
+    box-shadow: 0 40px 90px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.12);
+    background: #15151b;
+    display: flex; flex-direction: column;
+  }
+  body.light .window { background: #f6f6f9; box-shadow: 0 40px 90px rgb(40 20 90 / 0.3), 0 0 0 1px rgb(0 0 0 / 0.1); }
+  .titlebar {
+    height: 32px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 13px;
+    background: #23232c; position: relative; font-size: 13px; font-weight: 600; color: #c9c9d4;
+  }
+  body.light .titlebar { background: #e9e9ee; color: #4a4a55; }
+  .titlebar i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  .titlebar span { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; }
+  .viewport { flex: 1; overflow: hidden; position: relative; }
+  iframe { border: 0; width: 440px; height: 1100px; transform-origin: 0 0; display: block; }
+</style></head>
+<body>
+  <div class="copy">
+    <img src="icon.png" alt="">
+    <h1 id="h"></h1>
+    <p id="p"></p>
+  </div>
+  <div class="window">
+    <div class="titlebar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span>Automau5</span></div>
+    <div class="viewport"><iframe id="f"></iframe></div>
+  </div>
+<script>
+  const q = new URLSearchParams(location.search);
+  document.getElementById("h").textContent = q.get("h");
+  document.getElementById("p").textContent = q.get("p");
+  if (q.get("theme") === "light") document.body.classList.add("light");
+  const f = document.getElementById("f");
+  f.src = "app/index.html?scene=" + q.get("scene");
+  const scale = +(q.get("scale") || 1);
+  f.style.transform = `scale(${scale})`;
+  f.style.width = (440 / scale) + "px";
+  f.style.height = (798 / scale) + "px";
+</script>
+</body></html>
