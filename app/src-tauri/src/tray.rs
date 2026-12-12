@@ -103,17 +103,39 @@ fn auto_launch(app: &AppHandle) -> Result<AutoLaunch, String> {
 }
 
 fn login_enabled(app: &AppHandle) -> bool {
+    #[cfg(windows)]
+    if crate::startup_task::is_packaged() {
+        return crate::startup_task::is_enabled().unwrap_or(false);
+    }
     auto_launch(app).and_then(|al| al.is_enabled().map_err(|e| e.to_string())).unwrap_or(false)
 }
 
 fn set_login(app: &AppHandle, enable: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    if crate::startup_task::is_packaged() {
+        return crate::startup_task::set_enabled(enable);
+    }
     let al = auto_launch(app)?;
     if enable { al.enable() } else { al.disable() }.map_err(|e| e.to_string())
+}
+
+/// Makes the OS match the menu's check mark, or puts the mark back if it can't.
+fn apply_login(app: &AppHandle, want: bool) {
+    if let Err(e) = set_login(app, want) {
+        eprintln!("launch at login: {e}");
+    }
+    if let Some(tray) = app.try_state::<TrayState>() {
+        let _ = tray.login.set_checked(login_enabled(app));
+    }
 }
 
 /// Whether the OS started the app at login.
 fn launched_at_login() -> bool {
     if std::env::args().any(|arg| arg == AUTOSTART_ARG) {
+        return true;
+    }
+    #[cfg(windows)]
+    if crate::startup_task::launched_by_task() {
         return true;
     }
     // SMAppService can't pass arguments, but the launch Apple Event says so.
@@ -292,10 +314,13 @@ fn on_menu_event(app: &AppHandle, event: tauri::menu::MenuEvent) {
         "login" => {
             // The check mark has already flipped; make the OS match it.
             let want = tray.login.is_checked().unwrap_or(false);
-            if let Err(e) = set_login(app, want) {
-                eprintln!("launch at login: {e}");
+            if cfg!(windows) {
+                // Windows may need the UI thread free to answer.
+                let app = app.clone();
+                std::thread::spawn(move || apply_login(&app, want));
+            } else {
+                apply_login(app, want);
             }
-            let _ = tray.login.set_checked(login_enabled(app));
         }
         "keep" => {
             let keep = tray.keep_running.is_checked().unwrap_or(true);

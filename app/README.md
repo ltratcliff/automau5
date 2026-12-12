@@ -32,7 +32,7 @@ The app lives in the macOS menu bar (system tray on Windows and Linux): see `src
 
 - **macOS:** launch at login uses SMAppService on macOS 13+ (works in the App Store sandbox), or a LaunchAgent on older versions. It needs a bundled app: it fails under `npm run tauri dev`.
 - **Linux:** the tray needs `libayatana-appindicator3` at runtime. Without it the app runs without a tray and closing the window quits. GNOME also needs the AppIndicator extension to show tray icons.
-- **Microsoft Store (MSIX):** launch at login writes the registry Run key, which a packaged app can't use. It needs a `StartupTask` in the package manifest instead (not done yet).
+- **Microsoft Store (MSIX):** launch at login uses the `StartupTask` declared in `msix/Package.appxmanifest` (see `src-tauri/src/startup_task.rs`), because packaged apps can't use the registry Run key. If someone turns it off in Windows' startup settings, only they can turn it back on there, so the tray menu opens that page.
 
 ## Release builds
 
@@ -146,7 +146,7 @@ Shipped as an unsigned **MSIX** that the Store signs, so you don't need a code-s
    - `MSIX_PUBLISHER_DISPLAY_NAME`
 3. Bump `version` in `src-tauri/tauri.conf.json` (each Store upload needs a higher version), then either run the workflow from the Actions tab or push a matching tag:
    ```sh
-   git tag v0.1.0 && git push origin v0.1.0
+   git tag v1.0.0 && git push origin v1.0.0
    ```
 4. Download the `automau5-msix-x64` / `automau5-msix-arm64` artifacts and upload the `.msix` files in Partner Center → **Start submission** → **Packages**.
 
@@ -161,7 +161,7 @@ mkdir dist-msix; copy ..\target\release\automau5-app.exe dist-msix\; xcopy /E /I
 winapp cert generate --manifest msix\Package.appxmanifest --if-exists skip
 winapp cert install .\devcert.pfx          # as administrator
 winapp pack dist-msix --manifest msix\Package.appxmanifest --cert .\devcert.pfx
-Add-AppxPackage .\Automau5.Dev_0.1.0.0_x64.msix
+Add-AppxPackage .\Automau5.Dev_1.0.0.0_x64.msix
 ```
 
 `src-tauri/tauri.microsoftstore.conf.json` is for the alternative MSI route (signed installer hosted at your own URL). You don't need it for MSIX.

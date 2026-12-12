@@ -1,6 +1,6 @@
 [package]
 name = "automau5-store"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 description = "In-app purchase unlock for the automau5 store builds (Microsoft Store, Mac App Store)"
 license = "MIT"

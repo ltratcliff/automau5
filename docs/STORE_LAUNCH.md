@@ -8,6 +8,7 @@ Where things stand (November 2026): CI builds the desktop app for macOS, Windows
 - [ ] **Move / Click / Type:** confirm each works.
 - [ ] **Type → Specific keys:** test in the game you have in mind. This also shows whether its anti-cheat accepts simulated input.
 - [ ] **Keep awake:** while it runs, `powercfg /requests` (admin terminal) should list Automau5.
+- [ ] **Launch at Login:** turn it on in the tray menu, sign out and back in, and check the app starts in the tray. Test both the installer and an installed MSIX: they use different mechanisms.
 
 ## 2. Partner Center
 
@@ -20,7 +21,7 @@ Where things stand (November 2026): CI builds the desktop app for macOS, Windows
 
 ## 3. Build the real Store packages
 
-- [ ] Actions → **MSIX (Microsoft Store)** → **Run workflow** on `main`. No new tag is needed; 0.1.0 is fine for the first upload.
+- [ ] Actions → **MSIX (Microsoft Store)** → **Run workflow** on `main`. No tag is needed.
 - [ ] Check the run shows no "placeholder identity" warning.
 - [ ] Download the `automau5-msix-x64` and `automau5-msix-arm64` artifacts.
 
@@ -54,7 +55,7 @@ The Store build sells Automau5 Pro as an add-on (see [`app/README.md`](../app/RE
 - [ ] Partner Center → **Start submission** → **Packages** → upload both `.msix` files.
 - [ ] Submit for certification (typically 1–3 business days).
 
-**For later updates:** bump `version` in `app/src-tauri/tauri.conf.json`, push a matching tag (`git tag v0.1.1 && git push origin v0.1.1`), and upload the new packages. Each upload needs a higher version.
+**For later updates:** bump `version` in `app/src-tauri/tauri.conf.json`, push a matching tag (`git tag v1.0.1 && git push origin v1.0.1`), and upload the new packages. Each upload needs a higher version.
 
 ## Before launch
 

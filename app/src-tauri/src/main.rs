@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod pro;
+mod startup_task;
 mod tray;
 
 use automau5::{run_job, Actor, Error, Event, Input, JobConfig};
