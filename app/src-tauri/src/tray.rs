@@ -96,7 +96,7 @@ fn auto_launch(app: &AppHandle) -> Result<AutoLaunch, String> {
     }
     #[cfg(target_os = "linux")]
     {
-        let path = app.env().appimage.unwrap_or(exe);
+        let path = app.env().appimage.map(PathBuf::from).unwrap_or(exe);
         builder.set_app_path(&path.display().to_string());
     }
     builder.build().map_err(|e| e.to_string())
