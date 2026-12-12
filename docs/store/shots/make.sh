@@ -47,7 +47,7 @@ shot 2-keep-awake awake dark 3000 \
   "Keep awake uses your computer's own power settings. No input, no Accessibility access, nothing to approve."
 shot 3-keys keys light 282500 \
   "Press the keys you choose." \
-  "Any key or combo, like F5 or Ctrl+Shift+A, held as long as you like. Add several and it picks one at random."
+  "Any key or combo, like F5 or Ctrl+Shift+A, held as long as you like. Add several and it presses them in order."
 shot 4-safeguards safeguards dark 1981000 \
   "Safeguards built in." \
   "Pause while your screen is locked, and stop before your battery runs low."

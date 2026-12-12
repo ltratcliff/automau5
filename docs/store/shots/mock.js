@@ -29,7 +29,7 @@
       play(t) {
         t(0, "job-event", { kind: "started", action: "type", intervalMs: 30_000, count: 120, nextMs: 30_000 });
         t(0, "stop-hotkey", null);
-        const seq = ["f5", "space", "ctrl+shift+a", "f5", "space", "f5", "ctrl+shift+a", "space", "f5"];
+        const seq = ["f5", "ctrl+shift+a", "space", "f5", "ctrl+shift+a", "space", "f5", "ctrl+shift+a", "space"];
         seq.forEach((k, i) =>
           t((i + 1) * 30_000, "job-event", { kind: "performed", iteration: i + 1, count: 120, detail: `Pressed ${k} for 100 ms`, nextMs: 30_000 }));
         return seq.length * 30_000 + 12_000;

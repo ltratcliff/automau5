@@ -40,7 +40,8 @@ struct Args {
     display: bool,
 
     /// type only: press this key or combo instead of a random letter, e.g.
-    /// `space`, `f5`, `ctrl+shift+a`. Repeat to pick one at random each time.
+    /// `space`, `f5`, `ctrl+shift+a`. Repeat to press several in
+    /// order, one per iteration, starting over after the last.
     #[arg(short, long = "key", value_name = "COMBO")]
     keys: Vec<KeyCombo>,
 

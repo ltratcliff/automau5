@@ -219,7 +219,7 @@ function startedText(c: JobConfig): string {
   const what = c.keys?.length
     ? c.keys.length === 1
       ? formatCombo(c.keys[0])
-      : `one of ${c.keys.map(formatCombo).join(", ")}`
+      : `keys in order (${c.keys.map(formatCombo).join(", ")})`
     : c.action;
   const vary = c.jitterPct ? ` ±${c.jitterPct}%` : "";
   return `Started: ${c.count ?? "∞"} × ${what} every ${formatInterval(c.intervalMs)}${vary}`;

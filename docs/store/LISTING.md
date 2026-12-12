@@ -35,7 +35,7 @@ Promotional text can be changed without a new app version, so use it for news (e
 >
 > AUTOMAU5 PRO
 > A one-time purchase, no subscription:
-> • Specific keys: any key or combination, like F5 or Ctrl+Shift+A, held for as long as you like. Add several and it picks one at random each time.
+> • Specific keys: any key or combination, like F5 or Ctrl+Shift+A, held for as long as you like. Add several and it presses them in order, one each time, then starts over.
 > • Intervals under a second, down to 50 milliseconds.
 > • Safeguards: pause while your screen is locked, and stop automatically when your battery runs low.
 >
@@ -62,7 +62,7 @@ Don't add other apps' names (e.g. the "Mouse Jiggler" title, Amphetamine, Caffei
 |---|---|---|
 | `1-hero.png` | Move, click, type, or just stay awake. | Set an interval, press Start, and get on with your day. Vary the timing so it never runs on an exact beat. |
 | `2-keep-awake.png` | Keep awake, with no permissions. | Keep awake uses your computer's own power settings. No input, no Accessibility access, nothing to approve. |
-| `3-keys.png` | Press the keys you choose. | Any key or combo, like F5 or Ctrl+Shift+A, held as long as you like. Add several and it picks one at random. |
+| `3-keys.png` | Press the keys you choose. | Any key or combo, like F5 or Ctrl+Shift+A, held as long as you like. Add several and it presses them in order. |
 | `4-safeguards.png` | Safeguards built in. | Pause while your screen is locked, and stop before your battery runs low. |
 
 **Fifth shot, to capture yourself:** the menu bar menu open while a job runs (it's a native menu, so it can't be rendered like the others). Headline: "Lives in your menu bar." Subline: "Start, stop and see what's running without opening a window. Launch at login if you like."

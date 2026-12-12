@@ -8,7 +8,7 @@ export interface JobConfig {
   /** null = run until stopped */
   count: number | null;
   keepDisplayOn?: boolean;
-  /** type only: combos like "ctrl+shift+a"; empty/absent = random letter */
+  /** type only: combos like "ctrl+shift+a", pressed in order and repeated; empty/absent = random letter */
   keys?: string[];
   holdMs?: number;
   /** vary each wait by up to this many percent either way (0-90) */

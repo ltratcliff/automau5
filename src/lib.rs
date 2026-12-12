@@ -91,7 +91,7 @@ pub struct JobConfig {
     #[cfg_attr(feature = "serde", serde(default))]
     pub keep_display_on: bool,
     /// `Type` only: key combos to press instead of a random letter. With more
-    /// than one, each iteration picks one at random.
+    /// than one, each iteration presses the next, starting over after the last.
     #[cfg_attr(feature = "serde", serde(default))]
     pub keys: Vec<KeyCombo>,
     /// `Type` with `keys` only: how long to hold the combo down.
@@ -483,7 +483,9 @@ fn run_job_with(
                 }),
             },
             Action::Type if !config.keys.is_empty() => {
-                let combo = &config.keys[rng.usize(..config.keys.len())];
+                // In order, starting over after the last. `completed` already
+                // counts this press, and locked pauses don't advance it.
+                let combo = &config.keys[(completed - 1) as usize % config.keys.len()];
                 let pressed = perform(Input::Press(combo.clone()));
                 if pressed.is_ok() && !hold.is_zero() {
                     stopped = !matches!(stop.recv_timeout(hold), Err(RecvTimeoutError::Timeout));
@@ -586,13 +588,29 @@ mod tests {
     }
 
     #[test]
-    fn multiple_combos_are_picked_from() {
+    fn multiple_combos_are_pressed_in_order_and_repeat() {
         let (_tx, rx) = mpsc::channel();
         let mut log = Vec::new();
-        let cfg = keys_config(&["w", "a"], 0, 3);
+        // A combo may appear more than once in the sequence.
+        let cfg = JobConfig { interval_ms: MIN_INTERVAL_MS, ..keys_config(&["tab", "tab", "a"], 0, 5) };
         run_job(&cfg, &rx, recorder(&mut log), |_| {}).unwrap();
-        assert!(log.iter().all(|l| ["press w", "release w", "press a", "release a"].contains(&l.as_str())));
-        assert_eq!(log.len(), 6);
+        let pressed: Vec<&str> = log.iter().filter_map(|l| l.strip_prefix("press ")).collect();
+        assert_eq!(pressed, ["tab", "tab", "a", "tab", "tab"]);
+    }
+
+    #[test]
+    fn locked_screen_keeps_the_place_in_the_sequence() {
+        let (_tx, rx) = mpsc::channel();
+        let mut log = Vec::new();
+        let cfg = JobConfig {
+            interval_ms: MIN_INTERVAL_MS,
+            pause_when_locked: true,
+            ..keys_config(&["a", "b", "c"], 0, 3)
+        };
+        let probe = scripted(&[(false, None), (true, None), (true, None), (false, None)]);
+        run_job_with(&cfg, &rx, recorder(&mut log), |_| {}, probe).unwrap();
+        let pressed: Vec<&str> = log.iter().filter_map(|l| l.strip_prefix("press ")).collect();
+        assert_eq!(pressed, ["a", "b", "c"]);
     }
 
     #[test]

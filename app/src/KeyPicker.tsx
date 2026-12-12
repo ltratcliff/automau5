@@ -126,7 +126,8 @@ export default function KeyPicker({ mode, keys, holdMs, disabled, proBadge, onCh
         setProblem(`${formatCombo(STOP_HOTKEY)} is reserved as the stop hotkey. Pick another key.`);
         return;
       }
-      if (!keys.includes(combo) && keys.length < MAX_COMBOS) onChange({ keys: [...keys, combo] });
+      // Repeats are fine: keys are pressed in this order, e.g. Tab, Tab, Enter.
+      if (keys.length < MAX_COMBOS) onChange({ keys: [...keys, combo] });
     };
     const onDown = (e: KeyboardEvent) => {
       e.preventDefault();
@@ -182,14 +183,14 @@ export default function KeyPicker({ mode, keys, holdMs, disabled, proBadge, onCh
       {mode === "keys" && (
         <>
           <div className="chips">
-            {keys.map((k) => (
-              <span key={k} className="chip">
+            {keys.map((k, i) => (
+              <span key={i} className="chip">
                 <kbd>{formatCombo(k)}</kbd>
                 <button
                   className="remove"
                   aria-label={`Remove ${formatCombo(k)}`}
                   disabled={disabled}
-                  onClick={() => onChange({ keys: keys.filter((x) => x !== k) })}
+                  onClick={() => onChange({ keys: keys.filter((_, j) => j !== i) })}
                 >
                   ×
                 </button>
@@ -214,7 +215,7 @@ export default function KeyPicker({ mode, keys, holdMs, disabled, proBadge, onCh
               : recording
                 ? "Click again to cancel."
                 : keys.length > 1
-                  ? "Picks one at random each time. Keys go to the focused window."
+                  ? "Pressed in order, one each time, then repeats. Keys go to the focused window."
                   : "Keys go to whichever window is focused."}
           </p>
           <label className="inline">
