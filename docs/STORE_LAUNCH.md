@@ -26,10 +26,11 @@ Where things stand (November 2026): CI builds the desktop app for macOS, Windows
 
 ## 4. Privacy policy
 
-The page is [`docs/privacy.html`](privacy.html). Host it with GitHub Pages:
+The page is [`docs/privacy.html`](privacy.html). GitHub Pages serves `docs/` at <https://automau5.com> (landing page: [`docs/index.html`](index.html)):
 
-- [ ] GitHub → Settings → Pages → Source: **Deploy from a branch** → `main` / `/docs`.
-- [ ] Confirm it loads at <https://ltratcliff.github.io/automau5/privacy.html>.
+- [x] GitHub → Settings → Pages → Source: **Deploy from a branch** → `main` / `/docs`, custom domain `automau5.com`.
+- [ ] Tick **Enforce HTTPS** once GitHub has issued the certificate.
+- [ ] Confirm it loads at <https://automau5.com/privacy.html>.
 - [ ] Use that URL in the Store listing.
 
 ## 5. Store listing

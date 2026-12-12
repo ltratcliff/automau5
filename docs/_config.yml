@@ -1,0 +1,4 @@
+# GitHub Pages: keep working notes and store assets off automau5.com.
+exclude:
+  - STORE_LAUNCH.md
+  - store

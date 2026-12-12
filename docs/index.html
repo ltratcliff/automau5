@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Automau5: mouse mover and keep awake</title>
+  <meta name="description" content="Keep your computer awake, or move, click and type on a timer. Lives in your menu bar, and collects no data.">
+  <link rel="canonical" href="https://automau5.com/">
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/icon-180.png">
+  <meta name="theme-color" content="#4a3bd6">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://automau5.com/">
+  <meta property="og:title" content="Automau5: mouse mover and keep awake">
+  <meta property="og:description" content="Keep your computer awake, or move, click and type on a timer.">
+  <meta property="og:image" content="https://automau5.com/img/social.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <style>
+    :root {
+      color-scheme: dark;
+      --night: #120f24;
+      --raised: #1d1937;
+      --line: #37315c;
+      --violet: #4a3bd6;
+      --lilac: #b3abff;
+      --text: #f3f1ff;
+      --muted: #b9b4d3;
+    }
+    * { box-sizing: border-box; min-width: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--night);
+      color: var(--text);
+      font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1160px; margin: 0 auto; padding-inline: 24px; }
+    h1, h2, h3, p, dl, dd, ul { margin: 0; }
+    h1, h2 { letter-spacing: -0.03em; line-height: 1.08; text-wrap: balance; }
+    h1 { font-size: clamp(2.5rem, 5.6vw, 4.1rem); font-weight: 750; }
+    h2 { font-size: clamp(1.8rem, 3.6vw, 2.6rem); font-weight: 700; }
+    h3 { font-size: 1.15rem; }
+    a { color: var(--lilac); text-underline-offset: 3px; }
+    a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radius: 6px; }
+    img { display: block; max-width: 100%; height: auto; }
+    kbd {
+      font: 600 0.85em system-ui, -apple-system, sans-serif;
+      background: var(--night); border: 1px solid var(--line); border-radius: 6px;
+      padding: 2px 7px; white-space: nowrap;
+    }
+
+    .hero { background: var(--violet); overflow: hidden; }
+    nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 26px; padding-block: 18px; }
+    nav a { color: #fff; text-decoration: none; padding-block: 8px; }
+    nav a:hover { text-decoration: underline; }
+    nav .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; font-weight: 700; font-size: 1.15rem; }
+    .hero-grid {
+      display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      gap: 56px; align-items: center;
+    }
+    .hero-copy { padding-block: 56px 72px; }
+    .hero-copy p { font-size: 1.25rem; line-height: 1.5; color: #e9e6ff; margin-top: 22px; max-width: 32em; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin-top: 32px; }
+    .button {
+      background: #fff; color: #2c2193; font-weight: 650; text-decoration: none;
+      padding: 13px 22px; border-radius: 12px;
+    }
+    .button:hover { background: #e9e6ff; }
+    .hero-copy .soon { font-size: 1rem; margin: 0; }
+    .window { border-radius: 14px; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14), 0 24px 60px rgb(10 5 40 / 0.45); }
+    /* The window runs off the bottom edge of the hero. */
+    .hero-shot { align-self: end; justify-self: center; width: 100%; max-width: 410px; height: 610px; }
+
+    section { padding-block: clamp(56px, 8vw, 104px); }
+    .modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 36px; margin-top: 44px; }
+    .modes svg { width: 34px; height: 34px; color: var(--lilac); display: block; margin-bottom: 14px; }
+    .modes p, .feature p, .facts dd { color: var(--muted); }
+    .modes p { margin-top: 6px; }
+
+    .raised { background: var(--raised); }
+    .feature { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 72px; align-items: center; }
+    .feature + .feature { margin-top: 88px; }
+    .feature p { margin-top: 18px; font-size: 1.1rem; max-width: 34em; }
+    .crop { height: 470px; width: 100%; max-width: 420px; overflow: hidden; border-radius: 14px; justify-self: center; box-shadow: 0 0 0 1px var(--line); }
+    .flip .crop { order: -1; }
+
+    .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 72px; margin-top: 40px; }
+    .facts dt { font-weight: 650; font-size: 1.1rem; }
+    .facts dd { margin-top: 4px; }
+
+    .plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 40px; }
+    .plans > div { background: var(--night); border-radius: 18px; padding: 30px; }
+    .plans > .pro { background: var(--violet); }
+    .plans p { margin-top: 4px; color: var(--muted); }
+    .plans .pro p { color: #e9e6ff; }
+    .plans ul { margin-top: 18px; padding-left: 1.2em; }
+    .plans li { margin-bottom: 8px; }
+    .note { margin-top: 22px; color: var(--muted); font-size: 0.95rem; }
+
+    .private p { margin-top: 20px; font-size: 1.15rem; color: var(--muted); max-width: 42em; }
+
+    footer { border-top: 1px solid var(--line); padding-block: 28px; color: var(--muted); font-size: 0.95rem; }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 26px; }
+    footer span { margin-right: auto; }
+
+    @media (max-width: 860px) {
+      .hero-grid, .feature { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+      .hero-copy { padding-block: 32px 0; }
+      .hero-shot { height: 460px; }
+      .modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .flip .crop { order: 0; }
+    }
+    @media (max-width: 560px) {
+      .wrap { padding-inline: 18px; }
+      nav { column-gap: 18px; }
+      nav .brand { width: 100%; }
+      .modes, .facts, .plans { grid-template-columns: minmax(0, 1fr); }
+      .modes { gap: 28px; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <nav aria-label="Main">
+        <a class="brand" href="/"><img src="img/icon.svg" width="40" height="40" alt="">Automau5</a>
+        <a href="#features">Features</a>
+        <a href="#pro">Pro</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/ltratcliff/automau5">GitHub</a>
+      </nav>
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <h1>Move, click, type, or just stay awake.</h1>
+          <p>Automau5 keeps your computer awake, or moves the mouse, clicks or presses keys for you on a timer. It's handy for long downloads and renders, presentations, and remote sessions.</p>
+          <div class="actions">
+            <a class="button" href="https://github.com/ltratcliff/automau5">View the source on GitHub</a>
+            <p class="soon">Coming soon to the Mac App Store and Microsoft Store.</p>
+          </div>
+        </div>
+        <div class="hero-shot">
+          <img class="window" src="img/app-move.webp" width="880" height="1660" alt="The Automau5 window running a Move job: 18 of 60 done, next move in 41 seconds, with a log of each cursor movement.">
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="features">
+      <div class="wrap">
+        <h2>Four ways to stay active</h2>
+        <div class="modes">
+          <div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>
+            <h3>Move</h3>
+            <p>Nudges the cursor by a random amount. Choose a small, medium or large distance.</p>
+          </div>
+          <div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4l5.5 16 2.5-7 7-2.500z"/></svg>
+            <h3>Click</h3>
+            <p>Clicks the left mouse button wherever the cursor is.</p>
+          </div>
+          <div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.500" y="6" width="19" height="12" rx="2"/><path d="M6.500 10h.01M10 10h.01M14 10h.01M17.500 10h.01M8 14h8"/></svg>
+            <h3>Type</h3>
+            <p>Presses a random letter, or the keys you choose.</p>
+          </div>
+          <div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 11h1.500a2.500 2.500 0 0 1 0 5H16M8.500 4v2.500M12.500 4v2.500"/></svg>
+            <h3>Keep awake</h3>
+            <p>Stops your computer from sleeping, without generating any input.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="raised">
+      <div class="wrap">
+        <div class="feature">
+          <div>
+            <h2>Keep awake, with no permissions</h2>
+            <p>Keep awake uses your computer's own power settings. Pick how long, choose whether the display stays on, and press Start. There's nothing to approve.</p>
+          </div>
+          <div class="crop"><img src="img/app-awake.webp" width="880" height="1660" loading="lazy" alt="Keep awake set to 2 hours with the display kept on."></div>
+        </div>
+        <div class="feature flip">
+          <div>
+            <h2>Press the keys you choose</h2>
+            <p>Record any key or combination, like <kbd>F5</kbd> or <kbd>Ctrl + Shift + A</kbd>, and hold it for as long as you like. Add several and Automau5 picks one at random each time. Part of Pro.</p>
+          </div>
+          <div class="crop"><img src="img/app-keys.webp" width="880" height="1660" loading="lazy" alt="Type mode with F5, Ctrl+Shift+A and Space recorded, pressing one every 30 seconds."></div>
+        </div>
+        <div class="feature">
+          <div>
+            <h2>Safeguards built in</h2>
+            <p>Pause while your screen is locked, and stop before your battery runs low. The activity log shows exactly what happened and when. Safeguards are part of Pro.</p>
+          </div>
+          <div class="crop"><img src="img/app-safeguards.webp" width="880" height="1660" loading="lazy" alt="Both safeguards turned on: pause while the screen is locked, and stop on battery below 20%."></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>Set it and forget it</h2>
+        <dl class="facts">
+          <div><dt>Runs on your schedule</dt><dd>Every few seconds or every few minutes, a set number of times or until you stop it.</dd></div>
+          <div><dt>Varies the timing</dt><dd>Turn it on and actions won't land on an exact beat.</dd></div>
+          <div><dt>Lives in the menu bar or system tray</dt><dd>Start and stop from there, or close the window and it keeps running. It can also launch at login.</dd></div>
+          <div><dt>Stops instantly</dt><dd>Press <kbd>Shift + Esc</kbd> anywhere to end a running job.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="raised" id="pro">
+      <div class="wrap">
+        <h2>Free to use, with one optional upgrade</h2>
+        <div class="plans">
+          <div>
+            <h3>Automau5</h3>
+            <p>Free</p>
+            <ul>
+              <li>Move, Click, Type and Keep awake</li>
+              <li>Intervals of one second or more</li>
+              <li>Run until you stop it</li>
+              <li>Varied timing, activity log and launch at login</li>
+            </ul>
+          </div>
+          <div class="pro">
+            <h3>Automau5 Pro</h3>
+            <p>One-time purchase, no subscription</p>
+            <ul>
+              <li>Specific keys and combinations, held as long as you like</li>
+              <li>Intervals down to 50 milliseconds</li>
+              <li>Pause while your screen is locked</li>
+              <li>Stop when your battery runs low</li>
+            </ul>
+          </div>
+        </div>
+        <p class="note">Pro will be sold in the Mac App Store and Microsoft Store versions.</p>
+      </div>
+    </section>
+
+    <section class="private">
+      <div class="wrap">
+        <h2>It never connects to the internet</h2>
+        <p>Automau5 collects no data and has no accounts, ads or analytics. On a Mac, Move, Click and Type need the Accessibility permission, because macOS only lets approved apps generate input. Automau5 uses it only to make the input you set up.</p>
+        <p><a href="privacy.html">Read the privacy policy</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Open source under the MIT License</span>
+      <a href="privacy.html">Privacy</a>
+      <a href="https://github.com/ltratcliff/automau5/issues">Support</a>
+      <a href="https://github.com/ltratcliff/automau5">GitHub</a>
+    </div>
+  </footer>
+</body>
+</html>
